@@ -1,0 +1,11 @@
+{
+  "variant": "K1",
+  "threshold": 30,
+  "min_area": 5,
+  "connectivity": 8,
+  "padding": 0,
+  "grayscale": true,
+  "gaussian_enabled": false,
+  "morphology_enabled": false,
+  "roi": null
+}
