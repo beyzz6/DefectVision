@@ -1,13 +1,30 @@
 import json
 import unittest
-from pathlib import Path
+from types import MappingProxyType
+from unittest.mock import patch
 
+import cv2
 import numpy as np
 
 from src.classical.detector import _to_gray, _validate_inputs, detect
 
 
-CONFIG_PATH = Path(__file__).resolve().parents[2] / "configs" / "classic.json"
+# Deney ayarları değişse de her test aynı başlangıç değerlerinden türetilir.
+TEST_CONFIG = MappingProxyType({
+    "variant": "K1",
+    "threshold": 30,
+    "min_area": 5,
+    "connectivity": 8,
+    "padding": 0,
+    "grayscale": True,
+    "gaussian_enabled": False,
+    "gaussian_kernel": (3, 3),
+    "gaussian_sigma": 0,
+    "morphology_enabled": False,
+    "morphology_operation": None,
+    "morphology_kernel": (3, 3),
+    "roi": None,
+})
 
 
 class TestInputs(unittest.TestCase):
@@ -64,7 +81,7 @@ class TestInputs(unittest.TestCase):
 
 class TestK1(unittest.TestCase):
     def setUp(self):
-        self.config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+        self.config = dict(TEST_CONFIG)
         self.ref = np.zeros((48, 80), dtype=np.uint8)
         self.img = self.ref.copy()
 
@@ -176,6 +193,222 @@ class TestK1(unittest.TestCase):
                            ("min_area", 0), ("padding", -1), ("gaussian_enabled", True)):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 detect(self.ref, self.img, {**self.config, key: value})
+
+
+class TestK2(unittest.TestCase):
+    def setUp(self):
+        self.k1 = dict(TEST_CONFIG)
+        self.k2 = dict(self.k1, variant="K2", gaussian_enabled=True)
+        self.ref = np.zeros((48, 80), np.uint8)
+        self.ref[9:15, 3:70] = 255
+        self.img = self.ref.copy()
+        self.img[9:15, 21:29] = 0
+
+    def test_T27_identical(self):
+        boxes, stages = detect(self.ref, self.ref.copy(), self.k2)
+        self.assertEqual(boxes, [])
+        self.assertFalse(stages["difference"].any())
+
+    def test_T28_broken_trace(self):
+        boxes, _ = detect(self.ref, self.img, self.k2)
+        self.assertEqual(len(boxes), 1)
+        self.assertEqual(boxes[0]["bbox"], [20, 8, 30, 16])
+
+    def test_T29_extra_trace(self):
+        extra = self.ref.copy()
+        extra[15:35, 40:45] = 255
+        boxes, _ = detect(self.ref, extra, self.k2)
+        self.assertEqual(len(boxes), 1)
+        self.assertEqual(boxes[0]["bbox"], [39, 14, 46, 36])
+
+    def test_T30_same_filter(self):
+        bgr = np.repeat(self.ref[:, :, None], 3, axis=2)
+        with patch.object(cv2, "GaussianBlur", wraps=cv2.GaussianBlur) as blur:
+            detect(bgr, self.img, self.k2)
+        self.assertEqual(blur.call_count, 2)
+        for call, gray in zip(blur.call_args_list, (self.ref, self.img)):
+            np.testing.assert_array_equal(call.args[0], gray)
+            self.assertEqual(call.args[1:], ((3, 3), 0))
+
+    def test_T31_k1_no_blur(self):
+        with patch.object(cv2, "GaussianBlur") as blur:
+            _, stages = detect(self.ref, self.img, self.k1)
+        blur.assert_not_called()
+        np.testing.assert_array_equal(stages["difference"], cv2.absdiff(self.ref, self.img))
+
+    def test_T32_no_morphology(self):
+        with patch.object(cv2, "morphologyEx") as morph, patch.object(cv2, "erode") as erode, \
+                patch.object(cv2, "dilate") as dilate:
+            _, stages = detect(self.ref, self.img, self.k2)
+        for operation in (morph, erode, dilate):
+            operation.assert_not_called()
+        self.assertIsNone(stages["cleaned"])
+        with self.assertRaises(ValueError):
+            detect(self.ref, self.img, dict(self.k2, morphology_enabled=True))
+
+    def test_T33_difference_after_blur(self):
+        # Karşıt yönlü komşu farklar, işlemlerin sırasını ayırt eder.
+        self.img[15:17, 21:29] = 255
+        for size, sigma in ((3, 0), (5, 1.2)):
+            with self.subTest(size=size):
+                cfg = dict(self.k2, gaussian_kernel=[size, size], gaussian_sigma=sigma)
+                _, stages = detect(self.ref, self.img, cfg)
+                a = cv2.GaussianBlur(self.ref, (size, size), sigma)
+                b = cv2.GaussianBlur(self.img, (size, size), sigma)
+                np.testing.assert_array_equal(stages["difference"], cv2.absdiff(a, b))
+
+    def test_T34_invalid_gaussian(self):
+        for kernel in (None, 3, [], [3], [3, 3, 3], [0, 3], [-3, 3],
+                       [3, 2], [1, 1], [3.0, 3], [3, "3"]):
+            with self.subTest(kernel=kernel), self.assertRaisesRegex(ValueError, "gaussian_kernel"):
+                detect(self.ref, self.img, dict(self.k2, gaussian_kernel=kernel))
+        for sigma in (-1, None, float("nan"), float("inf")):
+            with self.subTest(sigma=sigma), self.assertRaisesRegex(ValueError, "gaussian_sigma"):
+                detect(self.ref, self.img, dict(self.k2, gaussian_sigma=sigma))
+
+    def test_T35_unchanged(self):
+        originals = self.ref.copy(), self.img.copy()
+        detect(self.ref, self.img, self.k2)
+        np.testing.assert_array_equal(self.ref, originals[0])
+        np.testing.assert_array_equal(self.img, originals[1])
+
+    def test_T36_deterministic_contract(self):
+        boxes, stages = detect(self.ref, self.img, self.k2)
+        repeated, again = detect(self.ref, self.img, self.k2)
+        self.assertEqual(boxes, repeated)
+        self.assertEqual(json.loads(json.dumps(boxes)), [
+            {"bbox": [20, 8, 30, 16], "class_id": None, "confidence": None}
+        ])
+        self.assertEqual(set(stages), {
+            "reference_gray", "test_gray", "difference", "binary", "cleaned"
+        })
+        self.assertIsNone(stages["cleaned"])
+        np.testing.assert_array_equal(stages["reference_gray"], self.ref)
+        np.testing.assert_array_equal(stages["test_gray"], self.img)
+        mask = np.where(stages["difference"] > 30, 255, 0).astype(np.uint8)
+        np.testing.assert_array_equal(stages["binary"], mask, strict=True)
+        for key in stages:
+            np.testing.assert_array_equal(stages[key], again[key])
+
+
+class TestK3(unittest.TestCase):
+    def setUp(self):
+        self.k1 = dict(TEST_CONFIG)
+        self.k2 = dict(self.k1, variant="K2", gaussian_enabled=True)
+        self.opening = dict(self.k1, variant="K3", morphology_enabled=True,
+                            morphology_operation="opening")
+        self.closing = dict(self.opening, morphology_operation="closing")
+        self.ref = np.zeros((40, 60), np.uint8)
+        self.img = self.ref.copy()
+        self.img[10:15, 20:25] = 255
+
+    def test_T37_identical(self):
+        for cfg in (self.opening, self.closing):
+            boxes, stages = detect(self.img, self.img.copy(), cfg)
+            self.assertEqual(boxes, [])
+            self.assertFalse(stages["cleaned"].any())
+
+    def test_T38_isolated_noise(self):
+        expected = self.img.copy()
+        self.img[4, 6] = 255
+        _, stages = detect(self.ref, self.img, self.opening)
+        np.testing.assert_array_equal(stages["binary"], self.img)
+        np.testing.assert_array_equal(stages["cleaned"], expected)
+
+    def test_T39_thin_defect(self):
+        self.img.fill(0)
+        self.img[6, 5:10] = 255
+        self.assertEqual(len(detect(self.ref, self.img, self.k1)[0]), 1)
+        boxes, stages = detect(self.ref, self.img, self.opening)
+        self.assertEqual(boxes, [])
+        self.assertFalse(stages["cleaned"].any())
+
+    def test_T40_fill_hole(self):
+        expected = self.img.copy()
+        self.img[12, 22] = 0
+        _, stages = detect(self.ref, self.img, self.closing)
+        self.assertEqual(stages["binary"][12, 22], 0)
+        np.testing.assert_array_equal(stages["cleaned"], expected)
+
+    def test_T41_merge_neighbors(self):
+        self.img[10:15, 26:31] = 255
+        self.assertEqual(len(detect(self.ref, self.img, self.k1)[0]), 2)
+        boxes, stages = detect(self.ref, self.img, self.closing)
+        self.assertEqual([b["bbox"] for b in boxes], [[20, 10, 31, 15]])
+        self.assertEqual(np.count_nonzero(stages["cleaned"]), 55)
+
+    def test_T42_threshold_first(self):
+        self.img[4, 4:6] = [30, 31]
+        expected = np.where(self.img > 30, 255, 0).astype(np.uint8)
+        with patch.object(cv2, "morphologyEx", wraps=cv2.morphologyEx) as morph:
+            detect(self.ref, self.img, self.opening)
+        morph.assert_called_once()
+        mask, operation, kernel = morph.call_args.args
+        np.testing.assert_array_equal(mask, expected)
+        self.assertEqual(operation, cv2.MORPH_OPEN)
+        np.testing.assert_array_equal(kernel, np.ones((3, 3), np.uint8))
+
+    def test_T43_no_gaussian(self):
+        with patch.object(cv2, "GaussianBlur") as blur:
+            for cfg in (self.opening, self.closing):
+                detect(self.ref, self.img, cfg)
+        blur.assert_not_called()
+
+    def test_T44_components_use_cleaned(self):
+        self.img[4, 4:10] = 255
+        with patch.object(cv2, "connectedComponentsWithStats",
+                          wraps=cv2.connectedComponentsWithStats) as components:
+            boxes, stages = detect(self.ref, self.img, self.opening)
+        components.assert_called_once()
+        self.assertIs(components.call_args.args[0], stages["cleaned"])
+        self.assertEqual([b["bbox"] for b in boxes], [[20, 10, 25, 15]])
+
+    def test_T45_invalid_config(self):
+        for kernel in (None, 3, [], [3], [3, 3, 3], [1, 1], [0, 3], [-3, 3],
+                       [3, 2], [3.0, 3], [True, 3], ["3", 3]):
+            with self.subTest(kernel=kernel), self.assertRaisesRegex(ValueError, "morphology_kernel"):
+                detect(self.ref, self.img, dict(self.opening, morphology_kernel=kernel))
+        for op in (None, "erode", ["opening", "closing"], "both"):
+            with self.subTest(op=op), self.assertRaisesRegex(ValueError, "morphology_operation"):
+                detect(self.ref, self.img, dict(self.opening, morphology_operation=op))
+        for cfg in (dict(self.opening, gaussian_enabled=True),
+                    dict(self.closing, morphology_enabled=False),
+                    dict(self.k1, morphology_operation="opening"),
+                    dict(self.k2, morphology_enabled=True)):
+            with self.subTest(cfg=cfg), self.assertRaises(ValueError):
+                detect(self.ref, self.img, cfg)
+
+    def test_T46_no_morphology_for_k1_k2(self):
+        with patch.object(cv2, "morphologyEx") as morph:
+            for cfg in (self.k1, self.k2):
+                _, stages = detect(self.ref, self.img, cfg)
+                self.assertIsNone(stages["cleaned"])
+        morph.assert_not_called()
+
+    def test_T47_unchanged(self):
+        self.img[12, 22] = 0
+        self.img[4, 6] = 255
+        originals = self.ref.copy(), self.img.copy()
+        for cfg in (self.opening, self.closing):
+            detect(self.ref, self.img, cfg)
+            np.testing.assert_array_equal(self.ref, originals[0])
+            np.testing.assert_array_equal(self.img, originals[1])
+
+    def test_T48_contract(self):
+        for cfg in (self.opening, self.closing):
+            boxes, stages = detect(self.ref, self.img, cfg)
+            again, repeated = detect(self.ref, self.img, cfg)
+            self.assertEqual(boxes, again)
+            self.assertEqual(json.loads(json.dumps(boxes)), [
+                {"bbox": [20, 10, 25, 15], "class_id": None, "confidence": None}
+            ])
+            self.assertEqual(set(stages), {
+                "reference_gray", "test_gray", "difference", "binary", "cleaned"
+            })
+            for key, image in stages.items():
+                self.assertEqual(image.dtype, np.uint8)
+                self.assertEqual(image.shape, self.ref.shape)
+                np.testing.assert_array_equal(image, repeated[key])
 
 
 if __name__ == "__main__":

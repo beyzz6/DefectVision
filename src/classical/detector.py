@@ -30,16 +30,42 @@ def _to_gray(image: np.ndarray) -> np.ndarray:
     return cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
 
+_MORPH_OPS = {"opening": cv2.MORPH_OPEN, "closing": cv2.MORPH_CLOSE}
+
+
 def _validate_config(config: dict) -> None:
-    """Temiz K1 akışında desteklenmeyen ayarları reddet."""
+    """Temiz K1, K2 ve K3 deneylerinin bileşen ayarlarını doğrula."""
     if not isinstance(config, dict):
         raise TypeError("config bir sözlük olmalıdır.")
-    if (config.get("variant") != "K1"
-            or config.get("grayscale") is not True
-            or config.get("gaussian_enabled") is not False
-            or config.get("morphology_enabled") is not False
-            or config.get("roi") is not None):
-        raise ValueError("Yalnızca filtresiz, ROI içermeyen gri seviye K1 desteklenir.")
+    variant = config.get("variant")
+    if variant not in ("K1", "K2", "K3"):
+        raise ValueError("variant K1, K2 veya K3 olmalıdır.")
+    if config.get("gaussian_enabled") is not (variant == "K2"):
+        raise ValueError("Gauss filtresi yalnızca K2 için açık olmalıdır.")
+    if config.get("morphology_enabled") is not (variant == "K3"):
+        raise ValueError("Morfoloji yalnızca K3 için açık olmalıdır.")
+    if config.get("grayscale") is not True or config.get("roi") is not None:
+        raise ValueError("Temiz deneyler gri seviyede ve ROI olmadan çalışır.")
+    operation = config.get("morphology_operation")
+    if variant == "K3":
+        if not isinstance(operation, str) or operation not in _MORPH_OPS:
+            raise ValueError("morphology_operation opening veya closing olmalıdır.")
+    elif operation is not None:
+        raise ValueError("K1 ve K2 için morphology_operation boş olmalıdır.")
+
+    if variant in ("K2", "K3"):
+        key = "gaussian_kernel" if variant == "K2" else "morphology_kernel"
+        kernel = config.get(key)
+        if (
+            not isinstance(kernel, (list, tuple))
+            or len(kernel) != 2
+            or any(type(n) is not int or n < 3 or n % 2 == 0 for n in kernel)
+        ):
+            raise ValueError(f"{key} en az 3 olan iki tek tamsayı içermelidir.")
+    if variant == "K2":
+        sigma = config.get("gaussian_sigma")
+        if type(sigma) not in (int, float) or not 0 <= sigma < float("inf"):
+            raise ValueError("gaussian_sigma sonlu ve negatif olmayan bir sayı olmalıdır.")
 
     for key in ("threshold", "min_area", "connectivity", "padding"):
         if type(config.get(key)) is not int:
@@ -53,16 +79,28 @@ def _validate_config(config: dict) -> None:
 
 
 def detect(reference: np.ndarray, inspected: np.ndarray, config: dict) -> tuple[list, dict]:
-    """K1 ile sınıftan bağımsız yarı açık xyxy kutuları ve ara görüntüleri üret."""
+    """Seçilen klasik yöntemle yarı açık xyxy kutuları ve ara görüntüleri üret."""
     _validate_inputs(reference, inspected)
     _validate_config(config)
     reference_gray = _to_gray(reference)
     test_gray = _to_gray(inspected)
-    difference = cv2.absdiff(reference_gray, test_gray)
+    # Ara görüntülerde filtre öncesi gri değerleri koru.
+    ref_input, test_input = reference_gray, test_gray
+    if config["gaussian_enabled"]:
+        kernel = tuple(config["gaussian_kernel"])
+        sigma = config["gaussian_sigma"]
+        ref_input = cv2.GaussianBlur(reference_gray, kernel, sigma)
+        test_input = cv2.GaussianBlur(test_gray, kernel, sigma)
+    difference = cv2.absdiff(ref_input, test_input)
     _, binary = cv2.threshold(difference, config["threshold"], 255, cv2.THRESH_BINARY)
 
+    cleaned = None
+    if config["morphology_enabled"]:
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, tuple(config["morphology_kernel"]))
+        cleaned = cv2.morphologyEx(binary, _MORPH_OPS[config["morphology_operation"]], kernel)
+
     _, _, stats, _ = cv2.connectedComponentsWithStats(
-        binary, connectivity=config["connectivity"]
+        binary if cleaned is None else cleaned, connectivity=config["connectivity"]
     )
     height, width = binary.shape
     padding = config["padding"]
@@ -84,6 +122,6 @@ def detect(reference: np.ndarray, inspected: np.ndarray, config: dict) -> tuple[
         "test_gray": test_gray,
         "difference": difference,
         "binary": binary,
-        "cleaned": None,
+        "cleaned": cleaned,
     }
     return boxes, stages
