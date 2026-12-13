@@ -34,7 +34,7 @@ _MORPH_OPS = {"opening": cv2.MORPH_OPEN, "closing": cv2.MORPH_CLOSE}
 
 
 def _validate_config(config: dict) -> None:
-    """Temiz K1, K2 ve K3 deneylerinin bileşen ayarlarını doğrula."""
+    """K1, K2 ve K3 deneylerinin bileşen ayarlarını doğrula."""
     if not isinstance(config, dict):
         raise TypeError("config bir sözlük olmalıdır.")
     variant = config.get("variant")
@@ -44,8 +44,15 @@ def _validate_config(config: dict) -> None:
         raise ValueError("Gauss filtresi yalnızca K2 için açık olmalıdır.")
     if config.get("morphology_enabled") is not (variant == "K3"):
         raise ValueError("Morfoloji yalnızca K3 için açık olmalıdır.")
-    if config.get("grayscale") is not True or config.get("roi") is not None:
-        raise ValueError("Temiz deneyler gri seviyede ve ROI olmadan çalışır.")
+    if config.get("grayscale") is not True:
+        raise ValueError("Klasik yöntemler gri seviyede çalışır.")
+    roi = config.get("roi")
+    if roi is not None and (
+        not isinstance(roi, (list, tuple)) or len(roi) != 4
+        or any(type(v) is not int for v in roi)
+        or not (0 <= roi[0] < roi[2] and 0 <= roi[1] < roi[3])
+    ):
+        raise ValueError("ROI [x1, y1, x2, y2] biçiminde pozitif alanlı tamsayı kutusu olmalıdır.")
     operation = config.get("morphology_operation")
     if variant == "K3":
         if not isinstance(operation, str) or operation not in _MORPH_OPS:
@@ -80,29 +87,55 @@ def _validate_config(config: dict) -> None:
 
 def detect(reference: np.ndarray, inspected: np.ndarray, config: dict) -> tuple[list, dict]:
     """Seçilen klasik yöntemle yarı açık xyxy kutuları ve ara görüntüleri üret."""
+    boxes, stages, _ = detect_with_stats(reference, inspected, config)
+    return boxes, stages
+
+
+def _zero_outside(image, roi):
+    x1, y1, x2, y2 = roi
+    image[:y1] = 0
+    image[y2:] = 0
+    image[:, :x1] = 0
+    image[:, x2:] = 0
+
+
+def detect_with_stats(reference, inspected, config):
+    """Batch kaydı için ROI kırpma sayısını aynı çıkarımda hesapla."""
     _validate_inputs(reference, inspected)
     _validate_config(config)
+    height, width = reference.shape[:2]
+    roi = config.get("roi")
+    if roi is not None:
+        x1, y1, x2, y2 = roi
+        if x2 > width or y2 > height:
+            raise ValueError(f"ROI görüntü sınırlarını aşıyor: {width}x{height}")
     reference_gray = _to_gray(reference)
     test_gray = _to_gray(inspected)
     # Ara görüntülerde filtre öncesi gri değerleri koru.
     ref_input, test_input = reference_gray, test_gray
     if config["gaussian_enabled"]:
+        # PRD §8: ROI farktan sonra uygulanır. Komşu dış pikseller
+        # Gauss filtresi nedeniyle ROI iç kenarını etkileyebilir.
         kernel = tuple(config["gaussian_kernel"])
         sigma = config["gaussian_sigma"]
         ref_input = cv2.GaussianBlur(reference_gray, kernel, sigma)
         test_input = cv2.GaussianBlur(test_gray, kernel, sigma)
     difference = cv2.absdiff(ref_input, test_input)
+    if roi is not None:
+        _zero_outside(difference, roi)
     _, binary = cv2.threshold(difference, config["threshold"], 255, cv2.THRESH_BINARY)
 
     cleaned = None
     if config["morphology_enabled"]:
         kernel = cv2.getStructuringElement(cv2.MORPH_RECT, tuple(config["morphology_kernel"]))
         cleaned = cv2.morphologyEx(binary, _MORPH_OPS[config["morphology_operation"]], kernel)
+        if roi is not None:
+            _zero_outside(cleaned, roi)
 
     _, _, stats, _ = cv2.connectedComponentsWithStats(
         binary if cleaned is None else cleaned, connectivity=config["connectivity"]
     )
-    height, width = binary.shape
+    n_clipped = 0
     padding = config["padding"]
     boxes = []
     # İlk satır arka plan. Alan, kutunun değil bileşenin piksel sayısıdır.
@@ -115,6 +148,14 @@ def detect(reference: np.ndarray, inspected: np.ndarray, config: dict) -> tuple[
             min(width, x + w + padding),
             min(height, y + h + padding),
         ]
+        if roi is not None:
+            clipped = [max(x1, bbox[0]), max(y1, bbox[1]), min(x2, bbox[2]), min(y2, bbox[3])]
+            if clipped[0] >= clipped[2] or clipped[1] >= clipped[3]:
+                continue
+            # Yalnızca görüntüye sığdırılmış, padding dahil kutunun ROI ile
+            # kesişiminde koordinatları değişen ve korunan tahminleri say.
+            n_clipped += int(clipped != bbox)
+            bbox = clipped
         boxes.append({"bbox": bbox, "class_id": None, "confidence": None})
 
     stages = {
@@ -124,4 +165,4 @@ def detect(reference: np.ndarray, inspected: np.ndarray, config: dict) -> tuple[
         "binary": binary,
         "cleaned": cleaned,
     }
-    return boxes, stages
+    return boxes, stages, n_clipped

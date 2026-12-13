@@ -411,5 +411,94 @@ class TestK3(unittest.TestCase):
                 np.testing.assert_array_equal(image, repeated[key])
 
 
+class TestROI(unittest.TestCase):
+    def setUp(self):
+        self.ref = np.zeros((40, 60), np.uint8)
+        self.img = self.ref.copy()
+        self.cfg = dict(TEST_CONFIG, roi=[8, 6, 50, 32])
+        self.variants = [
+            self.cfg, dict(self.cfg, variant="K2", gaussian_enabled=True),
+            *(dict(self.cfg, variant="K3", morphology_enabled=True, morphology_operation=op)
+              for op in ("opening", "closing")),
+        ]
+
+    def test_null_preserves_clean(self):
+        self.img[1:6, 2:8] = 255
+        for cfg in self.variants:
+            clean = dict(cfg, roi=None)
+            boxes, stages = detect(self.ref, self.img, clean)
+            self.assertTrue(boxes)
+            del clean["roi"]
+            other, images = detect(self.ref, self.img, clean)
+            self.assertEqual(boxes, other)
+            self.assertEqual(set(stages), {"reference_gray", "test_gray", "difference", "binary", "cleaned"})
+            for key in stages:
+                np.testing.assert_array_equal(stages[key], images[key])
+
+    def test_outside_adjacent(self):
+        self.img[10:24, :8] = 255
+        for cfg in self.variants:
+            boxes, stages = detect(self.ref, self.img, cfg)
+            self.assertFalse(stages["difference"][:, :8].any())
+            self.assertFalse(stages["binary"][:, :8].any())
+            if cfg["variant"] == "K2":
+                # Tam görüntüde 3x3 Gauss, ilk iç sütuna fark taşır.
+                self.assertEqual([b["bbox"] for b in boxes], [[8, 10, 9, 24]])
+                self.assertEqual(stages["difference"][15, 8], 64)
+                self.assertFalse(stages["difference"][:, 9:].any())
+            else:
+                self.assertEqual(boxes, [])
+                self.assertFalse(stages["difference"].any())
+
+    def test_inside_all_variants(self):
+        self.img[12:20, 21:30] = 255
+        for cfg in self.variants:
+            boxes, stages = detect(self.ref, self.img, cfg)
+            expected = [20, 11, 31, 21] if cfg["variant"] == "K2" else [21, 12, 30, 20]
+            self.assertEqual([b["bbox"] for b in boxes], [expected])
+            self.assertEqual(stages["binary"].shape, (40, 60))
+
+    def test_common_roi_crossing(self):
+        ref = np.zeros((640, 640), np.uint8)
+        img = ref.copy()
+        img[628:636, 626:638] = 255
+        boxes, stages = detect(ref, img, dict(self.cfg, roi=[8, 8, 632, 632]))
+        self.assertEqual(boxes[0]["bbox"], [626, 628, 632, 632])
+        self.assertEqual(np.count_nonzero(stages["binary"]), 24)
+
+    def test_padding_clipped(self):
+        self.img[7:12, 9:14] = 255
+        boxes, _ = detect(self.ref, self.img, dict(self.cfg, padding=4))
+        self.assertEqual(boxes[0]["bbox"], [8, 6, 18, 16])
+
+    def test_masks_after_morphology(self):
+        self.img.fill(255)
+        outside = np.ones_like(self.img, dtype=bool)
+        outside[6:32, 8:50] = False
+        for cfg in self.variants[2:]:
+            _, stages = detect(self.ref, self.img, cfg)
+            for key in ("difference", "binary", "cleaned"):
+                self.assertFalse(stages[key][outside].any())
+                self.assertTrue(stages[key][~outside].all())
+
+    def test_invalid_roi(self):
+        for roi in ([], "invalid", [0, 0, 1], [0, 0, 1, 1, 2], [0, 0, 61, 40],
+                    [0, 0, 60, 41], [-1, 0, 5, 5], [0, -1, 5, 5], [3, 2, 3, 4],
+                    [1, 4, 3, 2], [True, 2, 5, 5], [0, 0, 2.5, 4]):
+            with self.subTest(roi=roi), self.assertRaisesRegex(ValueError, "ROI"):
+                detect(self.ref, self.img, dict(self.cfg, roi=roi))
+
+    def test_originals_preserved(self):
+        self.ref[:10] = 150
+        self.img[:, :12] = 255
+        originals = self.ref.copy(), self.img.copy()
+        for cfg in self.variants:
+            _, stages = detect(self.ref, self.img, cfg)
+            for original, image, key in zip(originals, (self.ref, self.img),
+                                            ("reference_gray", "test_gray")):
+                np.testing.assert_array_equal(image, original)
+                np.testing.assert_array_equal(stages[key], original)
+
+
 if __name__ == "__main__":
     unittest.main()
