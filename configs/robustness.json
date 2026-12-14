@@ -1,0 +1,22 @@
+{
+    "seed": 42,
+    "sample_limit": 50,
+    "roi": [8, 8, 632, 632],
+    "conditions": {
+        "clean_subset": {
+            "dx": 0,
+            "dy": 0,
+            "brightness_factor": 1.0
+        },
+        "shift3": {
+            "dx": 3,
+            "dy": 3,
+            "brightness_factor": 1.0
+        },
+        "brightness80": {
+            "dx": 0,
+            "dy": 0,
+            "brightness_factor": 0.8
+        }
+    }
+}
