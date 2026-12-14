@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from statistics import mean, median
 from tempfile import TemporaryDirectory
+from time import sleep
 
 from .matching import match_boxes, validate_bbox
 
@@ -78,7 +79,12 @@ def read_manifest(path):
 
 
 def read_config(path):
-    config = json.loads(path.read_text(encoding="utf-8-sig"))
+    return validate_config(json.loads(path.read_text(encoding="utf-8-sig")))
+
+
+def validate_config(config):
+    if not isinstance(config, dict):
+        raise ValueError("Experiment config must be an object")
     for key in ("experiment_id", "method", "condition", "split", "prediction_kind"):
         if not isinstance(config.get(key), str) or not config[key].strip():
             raise ValueError(f"Experiment config requires {key}")
@@ -177,6 +183,21 @@ def evaluation_errors(ids, gt, predictions, reported):
     return errors
 
 
+def validate_prediction_error(row, scope, config, predictions):
+    sample_id = row["sample_id"]
+    explanations = [row[key] for key in ("reason", "error") if key in row]
+    if (sample_id not in scope or not explanations
+            or any(not isinstance(value, str) or not value.strip() for value in explanations)):
+        raise ValueError(f"Invalid prediction error record: {sample_id}")
+    if len({value.strip() for value in explanations}) != 1:
+        raise ValueError(f"Conflicting prediction error explanations: {sample_id}")
+    if "is_mock" in row and row["is_mock"] is not config["is_mock"]:
+        raise ValueError(f"Mock/real mismatch in prediction error: {sample_id}")
+    if sample_id in predictions and predictions[sample_id].get("status", "ok") != "error":
+        raise ValueError(f"Conflicting successful prediction and error record: {sample_id}")
+    return explanations[0]
+
+
 def ratio(numerator, denominator):
     return numerator / denominator if denominator else 0.0
 
@@ -231,6 +252,21 @@ def code_sha():
         return None
 
 
+def publish_results(staging, output):
+    for delay in (0.05, 0.15, 0.35, 0.75, None):
+        if output.exists():
+            raise FileExistsError(f"Evaluation already exists: {output}")
+        try:
+            staging.rename(output)
+        except PermissionError as error:
+            if delay is None or getattr(error, "winerror", None) not in (5, 32, 33):
+                raise
+            # Windows can briefly hold a handle on newly written result files.
+            sleep(delay)
+        else:
+            return
+
+
 def evaluate(manifest_path, gt_path, predictions_path, config_path, output_root, *,
              prediction_errors=None, eligible_ids=None, method_config=None, model=None):
     config = read_config(config_path)
@@ -260,18 +296,10 @@ def evaluate(manifest_path, gt_path, predictions_path, config_path, output_root,
     require_valid_rows(predictions, scope, config, prediction=True)
     reported = {}
     if prediction_errors is not None:
-        for sample_id, row in read_jsonl(prediction_errors).items():
-            explanations = [row[key] for key in ("reason", "error") if key in row]
-            if (sample_id not in scope or not explanations
-                    or any(not isinstance(value, str) or not value.strip() for value in explanations)):
-                raise ValueError(f"Invalid prediction error record: {sample_id}")
-            if len({value.strip() for value in explanations}) != 1:
-                raise ValueError(f"Conflicting prediction error explanations: {sample_id}")
-            if "is_mock" in row and row["is_mock"] is not config["is_mock"]:
-                raise ValueError(f"Mock/real mismatch in prediction error: {sample_id}")
-            if sample_id in predictions and predictions[sample_id].get("status", "ok") != "error":
-                raise ValueError(f"Conflicting successful prediction and error record: {sample_id}")
-            reported[sample_id] = explanations[0]
+        reported = {
+            sample_id: validate_prediction_error(row, scope, config, predictions)
+            for sample_id, row in read_jsonl(prediction_errors).items()
+        }
 
     errors = evaluation_errors(requested, gt, predictions, reported)
     failed = {row["sample_id"] for row in errors}
@@ -311,9 +339,7 @@ def evaluate(manifest_path, gt_path, predictions_path, config_path, output_root,
             json.dumps(metadata, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
         (staging / "errors.jsonl").write_text(
             "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in errors), encoding="utf-8")
-        if output.exists():
-            raise FileExistsError(f"Evaluation already exists: {output}")
-        staging.rename(output)
+        publish_results(staging, output)
     return output, metadata
 
 
