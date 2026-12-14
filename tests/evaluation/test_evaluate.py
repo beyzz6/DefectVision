@@ -38,6 +38,73 @@ class EvaluationTests(unittest.TestCase):
         return evaluate(self.manifest, self.gt_path, self.pred_path, self.config_path,
                         self.work / "results", **kwargs)
 
+    def beyza_batch_inputs(self):
+        sample_ids = ("group00001/00001000", "group00001/00001001")
+        with self.manifest.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(("sample_id", "group_id", "reference_path", "test_path",
+                             "annotation_path", "split", "width", "height"))
+            for sample_id in sample_ids:
+                group_id, stem = sample_id.split("/")
+                writer.writerow((sample_id, group_id, f"{group_id}/{stem}_temp.jpg",
+                                 f"{group_id}/{stem}_test.jpg", f"{group_id}/{stem}.txt",
+                                 "val", 640, 640))
+        self.config.update(experiment_id="beyza-batch-fixture", is_mock=False)
+        self.config_path.write_text(json.dumps(self.config), encoding="utf-8")
+        jsonl(self.gt_path, [dict(self.gt, sample_id=i, is_mock=False) for i in sample_ids])
+
+        detected = dict(self.pred, sample_id=sample_ids[0], is_mock=False,
+                        elapsed_ms=2.5, boxes=self.pred["boxes"][:1])
+        empty = dict(detected, sample_id=sample_ids[1], elapsed_ms=1.5, boxes=[])
+        return sample_ids, detected, empty
+
+    def test_beyza_real_predictions_without_status_include_successful_empty_boxes(self):
+        sample_ids, detected, empty = self.beyza_batch_inputs()
+        jsonl(self.pred_path, [detected, empty])
+        output, meta = self.run_evaluation()
+
+        self.assertEqual((meta["status"], meta["n_measured_images"], meta["n_errors"]),
+                         ("complete", 2, 0))
+        rows = read_csv(output / "per_image.csv")
+        self.assertEqual([row["sample_id"] for row in rows], list(sample_ids))
+        self.assertEqual((rows[0]["tp"], rows[1]["tp"], rows[1]["fn"]), ("1", "0", "1"))
+        self.assertEqual(read_csv(output / "summary.csv")[0]["mean_ms"], "2.0")
+        self.assertEqual((output / "errors.jsonl").read_text(encoding="utf-8"), "")
+
+    def test_beyza_error_sidecar_marks_failure_and_rejects_conflicts(self):
+        (valid_id, failed_id), detected, empty = self.beyza_batch_inputs()
+        sidecar = self.work / "batch-errors.jsonl"
+        message = "test_path: image could not be decoded"
+        jsonl(self.pred_path, [detected])
+
+        for index, extra_fields in enumerate((
+            {"error": message}, {"reason": message}, {"error": message, "reason": message},
+        )):
+            with self.subTest(fields=list(extra_fields)):
+                self.config["experiment_id"] = f"beyza-batch-errors-{index}"
+                self.config_path.write_text(json.dumps(self.config), encoding="utf-8")
+                jsonl(sidecar, [{"sample_id": failed_id, **extra_fields}])
+                output, meta = self.run_evaluation(prediction_errors=sidecar)
+                self.assertEqual((meta["status"], meta["n_measured_images"], meta["n_failed_images"]),
+                                 ("incomplete", 1, 1))
+                self.assertEqual([r["sample_id"] for r in read_csv(output / "per_image.csv")], [valid_id])
+                summary = read_csv(output / "summary.csv")[0]
+                self.assertEqual((summary["status"], summary["n_gt"], summary["fn"]),
+                                 ("incomplete", "1", "0"))
+                self.assertEqual(json.loads((output / "errors.jsonl").read_text(encoding="utf-8")),
+                                 {"sample_id": failed_id, "source": "prediction", "reason": message})
+
+        self.config["experiment_id"] = "beyza-batch-conflict"
+        self.config_path.write_text(json.dumps(self.config), encoding="utf-8")
+        jsonl(sidecar, [{"sample_id": failed_id, "error": message, "reason": "different reason"}])
+        with self.assertRaisesRegex(ValueError, "Conflicting prediction error explanations"):
+            self.run_evaluation(prediction_errors=sidecar)
+
+        jsonl(sidecar, [{"sample_id": failed_id, "error": message}])
+        jsonl(self.pred_path, [detected, empty])
+        with self.assertRaisesRegex(ValueError, "Conflicting successful prediction and error record"):
+            self.run_evaluation(prediction_errors=sidecar)
+
     def test_prd_fixture_and_run_is_not_overwritten(self):
         output, meta = self.run_evaluation()
         rows = read_csv(output / "summary.csv")

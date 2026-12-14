@@ -20,11 +20,17 @@ olarak işaretlenir. Yeniden koşmak için yeni `experiment_id` veya başka
 kaydedilir. Payda sıfırsa ilgili oran 0’dır. Sınıf bazlı recall GT sınıfına göre
 hesaplanır.
 
-Gerçek başarılı tahminlerde `status` alanı `ok`, `elapsed_ms` sıfır veya pozitif
-olur. Başarısız örnek `status=error` ile işaretlenebilir. Adaptörün hata dosyası
-`--prediction-errors` ile verilir ve satırlar `sample_id` ve `reason` alanlarını
-içerir. Geçerli `boxes: []` boş tahmindir. Eksik veya başarısız örnekler
-`errors.jsonl` dosyasına kaydedilir ve koşu `incomplete` durumuyla çıkar.
+Tahmin satırında `status` yoksa değerlendirici `ok` kabul eder. `status`
+verilmişse `ok` veya `error` olmalıdır. Gerçek başarılı tahminde `elapsed_ms`
+sonlu ve sıfır veya pozitiftir. Geçerli `boxes: []` başarılı bir boş tahmindir.
+Başarısız örnek için adaptör `status=error` satırı yazabilir veya tahmin
+satırını atlayıp `--prediction-errors` ile verilen JSONL dosyasında hatayı bildirir.
+Hata satırında `sample_id` ve boş olmayan bir `error` veya `reason` bulunur.
+İki açıklama alanı birden verilirse aynı metni içermelidir. Aynı ID için
+başarılı tahmin ve hata kaydı birlikte verilirse koşu reddedilir.
+Eksik veya başarısız örnekler ölçülen kapsama alınmaz. Değerlendirici bunları
+`errors.jsonl` dosyasına `reason` alanıyla kaydeder ve koşuyu `incomplete`
+olarak işaretler.
 Farklı yöntemler aynı doğrulanmış kapsamda ölçülecekse her koşuya aynı
 `--eligible-ids` JSON listesi verilir.
 

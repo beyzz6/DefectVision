@@ -111,9 +111,9 @@ def validate_record(record, manifest, config, *, prediction=False):
     if prediction:
         if any(record.get(k) != config[k] for k in ("method", "condition")):
             raise ValueError("Prediction method or condition differs from the experiment")
-        status = record.get("status", "ok" if config["is_mock"] else None)
+        status = record.get("status", "ok")
         if status not in ("ok", "error"):
-            raise ValueError("Real predictions require status ok or error")
+            raise ValueError("Prediction status, when provided, must be ok or error")
         elapsed = record.get("elapsed_ms")
         if "elapsed_ms" not in record:
             raise ValueError("Missing elapsed_ms field")
@@ -261,14 +261,17 @@ def evaluate(manifest_path, gt_path, predictions_path, config_path, output_root,
     reported = {}
     if prediction_errors is not None:
         for sample_id, row in read_jsonl(prediction_errors).items():
-            reason = row.get("reason")
-            if sample_id not in scope or not isinstance(reason, str) or not reason.strip():
+            explanations = [row[key] for key in ("reason", "error") if key in row]
+            if (sample_id not in scope or not explanations
+                    or any(not isinstance(value, str) or not value.strip() for value in explanations)):
                 raise ValueError(f"Invalid prediction error record: {sample_id}")
+            if len({value.strip() for value in explanations}) != 1:
+                raise ValueError(f"Conflicting prediction error explanations: {sample_id}")
             if "is_mock" in row and row["is_mock"] is not config["is_mock"]:
                 raise ValueError(f"Mock/real mismatch in prediction error: {sample_id}")
             if sample_id in predictions and predictions[sample_id].get("status", "ok") != "error":
                 raise ValueError(f"Conflicting successful prediction and error record: {sample_id}")
-            reported[sample_id] = reason
+            reported[sample_id] = explanations[0]
 
     errors = evaluation_errors(requested, gt, predictions, reported)
     failed = {row["sample_id"] for row in errors}
