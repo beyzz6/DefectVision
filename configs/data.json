@@ -1,0 +1,9 @@
+{
+  "source": {
+    "source_url": "https://github.com/tangsanli5201/DeepPCB",
+    "source_commit": "08e98c4db5922613fb97176eb3d6497d48260cb1",
+    "archive_sha256": "e2380725de34ad8e897a51d83a6ced863c95f1c0d2ed25ac9e810903840c9cd4"
+  },
+  "validation_fraction": 0.2,
+  "seed": 42
+}
