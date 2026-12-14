@@ -1,0 +1,2 @@
+sample_id,group_id,reference_path,test_path,annotation_path,split,width,height
+mock/001,mock,,,,val,640,640

@@ -1,0 +1,1 @@
+{"schema_version":"1.0","sample_id":"mock/001","split":"val","method":"K1","condition":"clean","width":640,"height":640,"boxes":[{"bbox":[100,100,120,120],"class_id":null,"confidence":null},{"bbox":[100,100,120,120],"class_id":null,"confidence":null},{"bbox":[300,300,320,320],"class_id":null,"confidence":null}],"elapsed_ms":null,"is_mock":true}
