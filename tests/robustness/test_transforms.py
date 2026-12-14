@@ -183,7 +183,52 @@ class TestTransforms(unittest.TestCase):
                 self.boxes,
                 "invalid_condition"
             )
+class TestPredictionClipping(unittest.TestCase):
 
+    def test_clip_prediction_boxes(self):
+        from src.robustness.transforms import clip_prediction_boxes
+
+        boxes = [
+            {"bbox": [100, 100, 120, 120]},
+            {"bbox": [0, 100, 20, 120]},
+            {"bbox": [0, 0, 5, 5]}
+        ]
+
+        result, stats = clip_prediction_boxes(boxes)
+
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]["bbox"], [100, 100, 120, 120])
+        self.assertEqual(result[1]["bbox"], [8, 100, 20, 120])
+        self.assertEqual(stats["clipped_count"], 1)
+        self.assertEqual(stats["removed_count"], 1)
+
+    def test_preserve_prediction_metadata(self):
+        from src.robustness.transforms import clip_prediction_boxes
+
+        boxes = [
+            {
+                "bbox": [0, 100, 20, 120],
+                "class_id": 2,
+                "confidence": 0.95
+            }
+        ]
+
+        result, _ = clip_prediction_boxes(boxes)
+
+        self.assertEqual(result[0]["class_id"], 2)
+        self.assertEqual(result[0]["confidence"], 0.95)
+        self.assertEqual(boxes[0]["bbox"], [0, 100, 20, 120])
+
+    def test_empty_predictions(self):
+        from src.robustness.transforms import clip_prediction_boxes
+
+        result, stats = clip_prediction_boxes([])
+
+        self.assertEqual(result, [])
+        self.assertEqual(stats["input_count"], 0)
+        self.assertEqual(stats["output_count"], 0)
+        self.assertEqual(stats["clipped_count"], 0)
+        self.assertEqual(stats["removed_count"], 0)
 
 if __name__ == "__main__":
     unittest.main()
