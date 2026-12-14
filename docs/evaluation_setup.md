@@ -40,3 +40,40 @@ Gerçek testten önce deney yapılandırmasına `manifest_sha256` ve
 gerekir. `prediction_kind` değeri `classical` veya `yolo` olur. Adaptörün
 kod SHA’sı ve ölçüm koşulları deney ayarında `prediction_code_sha` ve
 `timing_scope` alanlarıyla kaydedilebilir.
+
+## Klasik pilot teslimi ve toplu çalıştırma
+
+[Örnek görev listesi](../configs/pilot_evaluation_tasks.example.json) K1, K2
+ve K3 için ayrı `train` ve `val` görevleri tanımlar. JSON içindeki göreli
+yollar görev listesinin bulunduğu klasöre göre çözülür. `batch_dir` içindeki
+`predictions.jsonl`, `errors.jsonl`, `run_meta.json` ve `config.json` teslimin
+özgün dosyalarıdır. Config başka konumdaysa göreve `method_config` yolunu ekleyin.
+Hata yoksa `errors.jsonl` dosyası boş bırakılır. `experiment_id` değerlendirici
+çıktısı için benzersiz bir ad olmalıdır. Batch koşusunun kendi `experiment_id`
+değeri ön kontrol raporunda ayrıca kaydedilir.
+
+Örnek JSON’u kendi batch dizinlerinize uyarladıktan sonra proje kökünden
+PowerShell ile çalıştırın. `--report` isteğe bağlıdır ve yeni bir dosya yolu alır.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m src.evaluation.run_batch --tasks configs/pilot_evaluation_tasks.example.json --check-only --report artifacts/evaluation/pilot-check.json
+.\.venv\Scripts\python.exe -B -m src.evaluation.run_batch --tasks configs/pilot_evaluation_tasks.example.json --report artifacts/evaluation/pilot-run.json
+```
+
+Ön kontrol beklenen ID’leri ve örnek sayısını seçili manifest bölümünden
+çıkarır. Eksik dosyalar ve ID’ler, yöntem/bölüm/koşul uyuşmazlıkları,
+mock/real farkları ve batch `run_meta.json` içindeki manifest/config SHA256
+uyuşmazlıkları raporlanır. Rapor kullanılan giriş dosyalarının ve görev
+listesinin SHA256 değerlerini içerir. Geçerli `boxes: []` başarıyla işlenmiş
+bir örnektir. Kayıp tahmin veya bildirilmiş batch hatası görevi engeller.
+
+Çalıştırıcı doğrulanan görevleri ayrı ayrı mevcut değerlendiriciye verir.
+Engellenen görev için metrik dosyası üretilmez. Herhangi bir görev engellenirse
+genel rapor `incomplete` ve çıkış kodu 1 olur. Hatalı görev listesi gibi CLI
+hataları 2 döndürür. `--check-only` ile bütün görevler geçerse durum `ready`
+olur. Tam değerlendirilen liste `complete` olur. Mevcut rapor ve deney
+dizinlerinin üzerine yazılmaz.
+
+`mean_ms` ve `median_ms`, batch’in `timing_scope` alanıyla birlikte okunur.
+Klasik pilotta bunlar batch detect süreleridir. CPU benchmark için PRD §7’deki
+ayrı ısınma, tekrar ve ölçüm protokolü uygulanır.
