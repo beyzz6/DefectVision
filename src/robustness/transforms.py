@@ -156,3 +156,37 @@ def apply_condition(
         raise ValueError(f"Gecersiz deney kosulu: {condition}")
 
     return transformed_image, transformed_boxes
+def clip_prediction_boxes(
+    boxes: list[dict],
+    roi: tuple[int, int, int, int] = (8, 8, 632, 632)
+) -> tuple[list[dict], dict]:
+    """Tahmin kutularını ROI sınırlarına göre düzenler."""
+
+    clipped_boxes = []
+    clipped_count = 0
+    removed_count = 0
+
+    for box in boxes:
+        original_bbox = list(box["bbox"])
+        clipped_bbox = clip_bbox_to_roi(original_bbox, roi)
+
+        if clipped_bbox is None:
+            removed_count += 1
+            continue
+
+        if clipped_bbox != original_bbox:
+            clipped_count += 1
+
+        clipped_boxes.append({
+            **box,
+            "bbox": clipped_bbox
+        })
+
+    statistics = {
+        "input_count": len(boxes),
+        "output_count": len(clipped_boxes),
+        "clipped_count": clipped_count,
+        "removed_count": removed_count
+    }
+
+    return clipped_boxes, statistics

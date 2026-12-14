@@ -317,7 +317,7 @@ def show_metrics(summary, condition):
             )
 
 
-def show_robustness(summary):
+def show_robustness(summary, metadata):
     """Dayanıklılık deneylerinin kayıtlı sonuçlarını gösterir."""
 
     rows = [
@@ -353,11 +353,21 @@ def show_robustness(summary):
         ],
         use_container_width=True,
     )
+    if (
+        not isinstance(metadata, dict)
+        or metadata.get("paired_results_verified") is not True
+        or metadata.get("status") != "complete"
+    ):
+        st.warning(
+            "Eşleştirilmiş deney sonuçları doğrulanmadı. "
+            "F1 düşüşü hesaplanamıyor."
+        )
+        return
     baseline = {
         row["method"]: float(row["f1"])
         for row in rows
         if row.get("condition") == "clean_subset"
-        and row.get("status") == "ok"
+        and row.get("status") in ("ok", "complete")
         and row.get("f1") not in ("", None)
     }
 
@@ -367,7 +377,7 @@ def show_robustness(summary):
         if row.get("condition") == "clean_subset":
             continue
 
-        if row.get("status") != "ok":
+        if row.get("status") not in ("ok", "complete"):
             continue
 
         try:
@@ -864,7 +874,7 @@ def main():
             "Dayanıklılık Deneyleri"
         )
 
-        show_robustness(summary)
+        show_robustness(summary, metadata)
 
     st.divider()
 
