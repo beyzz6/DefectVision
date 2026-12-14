@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "configs" / "yolo.json"
 
 
@@ -26,7 +25,9 @@ def _require_int(section: dict[str, Any], key: str, minimum: int = 1) -> int:
     return value
 
 
-def _require_float(section: dict[str, Any], key: str, minimum: float = 0.0, maximum: float = 1.0) -> float:
+def _require_float(
+    section: dict[str, Any], key: str, minimum: float = 0.0, maximum: float = 1.0
+) -> float:
     value = section.get(key)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ConfigError(f"'{key}' must be a number")
@@ -50,6 +51,19 @@ def validate_config(data: dict[str, Any]) -> dict[str, Any]:
 
     for key in ("imgsz", "batch", "fallback_batch", "epochs", "seed"):
         _require_int(training, key, 0 if key == "seed" else 1)
+    augmentation = _require_dict(training, "augmentation")
+    for key in (
+        "perspective",
+        "scale",
+        "rotation",
+        "mosaic",
+        "mixup",
+        "copy_paste",
+        "translate",
+    ):
+        _require_float(augmentation, key, maximum=180 if key == "rotation" else 1)
+    if model["name"] != "yolo11n" or model["pretrained_weights"] != "yolo11n.pt":
+        raise ConfigError("Expected YOLO11n COCO configuration")
     _require_int(smoke, "epochs")
     _require_int(smoke, "train_samples")
 
@@ -67,7 +81,9 @@ def validate_config(data: dict[str, Any]) -> dict[str, Any]:
     if inference.get("device") not in ("cpu", "cuda"):
         raise ConfigError("inference.device must be 'cpu' or 'cuda'")
     if "confidence" not in inference:
-        raise ConfigError("inference.confidence is missing; use null for the initial unresolved value")
+        raise ConfigError(
+            "inference.confidence is missing; use null for the initial unresolved value"
+        )
     confidence = inference["confidence"]
     if confidence is not None:
         if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):

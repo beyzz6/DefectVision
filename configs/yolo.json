@@ -9,7 +9,16 @@
     "batch": 8,
     "fallback_batch": 4,
     "epochs": 30,
-    "seed": 42
+    "seed": 42,
+    "augmentation": {
+      "perspective": 0.0,
+      "scale": 0.2,
+      "rotation": 0.0,
+      "mosaic": 1.0,
+      "mixup": 0.0,
+      "copy_paste": 0.0,
+      "translate": 0.1
+    }
   },
   "smoke": {
     "epochs": 2,
