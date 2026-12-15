@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import cv2
@@ -11,9 +12,10 @@ from src.yolo.validate_dataset import validate_dataset
 CLASS_NAMES = ["open", "short", "mousebite", "spur", "copper", "pin-hole"]
 
 
-def create_package(tmp_path, pilot=False, image_size=(640, 640)):
+def create_package(tmp_path, pilot=False, image_size=(640, 640), train_val=False):
     root = tmp_path / ("yolo_pilot" if pilot else "yolo")
-    for split in ("train", "val") + (() if pilot else ("test",)):
+    splits = ("train", "val") if pilot or train_val else ("train", "val", "test")
+    for split in splits:
         (root / "images" / split).mkdir(parents=True)
         (root / "labels" / split).mkdir(parents=True)
         stem = f"{split}_001"
@@ -26,23 +28,23 @@ def create_package(tmp_path, pilot=False, image_size=(640, 640)):
         "val": "images/val",
         "names": CLASS_NAMES,
     }
-    if not pilot:
+    if "test" in splits:
         data["test"] = "images/test"
     (root / "data.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
 
     with (root / "id_map.csv").open("w", encoding="utf-8", newline="") as handle:
         handle.write("sample_id,stem,split\n")
-        for split in ("train", "val") + (() if pilot else ("test",)):
+        for split in splits:
             handle.write(f"{split}_id,{split}_001,{split}\n")
     manifest_path = root.parent / ("pilot_manifest.csv" if pilot else "manifest.csv")
     with manifest_path.open("w", encoding="utf-8", newline="") as handle:
         handle.write("sample_id,group_id,reference_path,test_path,annotation_path,split,width,height\n")
-        for split in ("train", "val") + (() if pilot else ("test",)):
+        for split in splits:
             handle.write(f"{split}_id,{split}_group,{split}_ref.jpg,{split}_001.jpg,{split}_001.txt,{split},640,640\n")
 
     manifest_sha = __import__("hashlib").sha256(manifest_path.read_bytes()).hexdigest()
     id_map_sha = __import__("hashlib").sha256((root / "id_map.csv").read_bytes()).hexdigest()
-    split_counts = {split: 1 for split in ("train", "val") + (() if pilot else ("test",))}
+    split_counts = {split: 1 for split in splits}
     audit = {
         "status": "draft" if pilot else "frozen",
         "dataset": "pilot" if pilot else "full",
@@ -58,7 +60,7 @@ def create_package(tmp_path, pilot=False, image_size=(640, 640)):
                 "copper": 0,
                 "pin-hole": 0,
             }
-            for split in ("train", "val") + (() if pilot else ("test",))
+            for split in splits
         },
         "id_map_sha256": id_map_sha,
         "max_round_trip_error_px": 0.005,
@@ -66,12 +68,102 @@ def create_package(tmp_path, pilot=False, image_size=(640, 640)):
         "visual_review": None,
         "training_allowed_by_data_audit": True,
     }
+    if train_val:
+        gt = tmp_path / "ground_truth.jsonl"
+        gt.write_text("".join(
+            json.dumps({"sample_id": f"{split}_id", "split": split, "width": 640, "height": 640,
+                        "schema_version": "1.0", "is_mock": False,
+                        "boxes": [{"class_id": 0, "bbox": [256, 256, 384, 384]}]}) + "\n"
+            for split in splits
+        ), encoding="utf-8")
+        audit.update(
+            dataset="yolo_train_val", source_manifest_sha256="a" * 64,
+            source_ground_truth_sha256="b" * 64,
+            ground_truth_sha256=hashlib.sha256(gt.read_bytes()).hexdigest(),
+            visual_review={"status": "passed"},
+        )
     (root / "export_audit.json").write_text(json.dumps(audit), encoding="utf-8")
     return root
 
 
 def issue_codes(report):
     return {issue.code for issue in report.issues}
+
+
+@pytest.fixture
+def train_val(tmp_path):
+    return create_package(tmp_path, train_val=True)
+
+
+def test_train_val_ready(train_val):
+    report = validate_dataset(train_val, pilot=False)
+    assert report.accepted and report.training_ready and not report.issues
+    assert report.package_type == "full"
+    assert report.image_counts == report.label_counts == {"train": 1, "val": 1, "test": 0}
+    assert report.manifest_status == report.ground_truth_status == "available"
+    assert not validate_dataset(train_val, pilot=True).accepted
+
+
+@pytest.mark.parametrize("field,value,code,accepted", [
+    ("manifest_sha256", None, "missing_manifest_hash", False),
+    ("ground_truth_sha256", None, "missing_ground_truth_hash", False),
+    ("manifest_sha256", "z" * 64, "invalid_manifest_hash", False),
+    ("ground_truth_sha256", "abc", "invalid_ground_truth_hash", False),
+    ("source_manifest_sha256", "g" * 64, "invalid_source_hash", False),
+    ("source_ground_truth_sha256", None, "invalid_source_hash", False),
+    ("manifest_sha256", "0" * 64, "audit_manifest_hash_mismatch", False),
+    ("ground_truth_sha256", "0" * 64, "ground_truth_hash_mismatch", False),
+    ("id_map_sha256", "0" * 64, "audit_id_map_hash_mismatch", False),
+    ("visual_review", None, "visual_review_not_passed", True),
+    ("visual_review", {"status": "pending"}, "visual_review_not_passed", True),
+    ("training_allowed_by_data_audit", False, "training_not_allowed", True),
+    ("status", "draft", "audit_not_frozen", False),
+    ("split_counts.train", 2, "audit_split_count_mismatch", False),
+    ("class_counts.val.open", 2, "audit_class_count_mismatch", False),
+])
+def test_train_val_audit(train_val, field, value, code, accepted):
+    path = train_val / "export_audit.json"
+    audit = json.loads(path.read_text())
+    target = audit
+    *parents, key = field.split(".")
+    for parent in parents:
+        target = target[parent]
+    if value is None:
+        del target[key]
+    else:
+        target[key] = value
+    path.write_text(json.dumps(audit))
+    report = validate_dataset(train_val)
+    assert report.accepted is accepted and not report.training_ready
+    assert code in issue_codes(report)
+
+
+def test_source_hashes_cannot_replace_delivery_hashes(train_val):
+    path = train_val / "export_audit.json"
+    audit = json.loads(path.read_text())
+    for key in ("manifest_sha256", "ground_truth_sha256"):
+        audit["source_" + key] = audit.pop(key)
+    path.write_text(json.dumps(audit))
+    report = validate_dataset(train_val)
+    assert not report.accepted and not report.training_ready
+    assert {"missing_manifest_hash", "missing_ground_truth_hash"} <= issue_codes(report)
+
+
+@pytest.mark.parametrize("name,content,code", [
+    ("data.yaml", "test: images/test", "yolo_train_val_test_path"),
+    ("images/test/x.jpg", "x", "yolo_train_val_test_images"),
+    ("labels/test/x.txt", "", "yolo_train_val_test_images"),
+    ("id_map.csv", "x,x,test", "yolo_train_val_test_id"),
+    ("../manifest.csv", "x,g,r,x,a,test,640,640", "manifest_test_id"),
+])
+def test_train_val_rejects_test_data(train_val, name, content, code):
+    path = train_val / name
+    path.parent.mkdir(exist_ok=True)
+    with path.open("a") as stream:
+        stream.write(content + "\n")
+    report = validate_dataset(train_val)
+    assert not report.accepted and not report.training_ready
+    assert code in issue_codes(report)
 
 
 def test_valid_pilot(tmp_path):

@@ -51,13 +51,15 @@ def test_best_validation_selection(tmp_path):
 
 
 @pytest.fixture
-def case(tmp_path, monkeypatch):
+def case(tmp_path, monkeypatch, request):
     create = runpy.run_path(str(Path(__file__).with_name("test_dataset.py")))[
         "create_package"
     ]
-    root = create(tmp_path)
+    train_val = getattr(request, "param", "full") == "yolo_train_val"
+    root = create(tmp_path, train_val=train_val)
     gt = tmp_path / "ground_truth.jsonl"
-    gt.write_text("{}\n")
+    if not train_val:
+        gt.write_text("{}\n")
     audit = root / "export_audit.json"
     info = json.loads(audit.read_text())
     info.update(
@@ -130,10 +132,12 @@ class Model:
                 raise KeyboardInterrupt
 
 
+@pytest.mark.parametrize("case", ["full", "yolo_train_val"], indirect=True)
 def test_training_blocked_when_preflight_fails(case):
-    case["teacher_approved"] = False
+    case.pop("teacher_approved")
     result = run_training(**case, model_loader=lambda path: pytest.fail("loaded"))
     assert result["status"] == "failed"
+    assert result["preflight"]["issues"] == ["Instructor approval is required for full training"]
     assert not case["output_root"].exists()
 
 
@@ -166,12 +170,15 @@ def test_mock_training_oom_fallback(case):
 
 
 @pytest.mark.parametrize("broken", [True, False])
+@pytest.mark.parametrize("case", ["full", "yolo_train_val"], indirect=True)
 def test_resume_after_interruption(case, broken):
     with pytest.raises(KeyboardInterrupt):
         run_training(**case, model_loader=lambda p: Model(True))
     path = case["output_root"] / "full/example/model_meta.json"
     info = json.loads(path.read_text())
     assert info["status"] == "interrupted"
+    assert info["manifest_sha256"] == calculate_sha256(case["manifest_path"])
+    assert info["ground_truth_sha256"] == calculate_sha256(case["ground_truth_path"])
     last = path.parent / info["last_checkpoint"]
     if broken:
         last.write_bytes(b"corrupt")
