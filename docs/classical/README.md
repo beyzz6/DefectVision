@@ -87,7 +87,20 @@ Görüntü panelleri en yakın komşu yöntemiyle büyütülür. Tespit görsell
 | `morphology_kernel` | [3,3] | Dikdörtgen yapı elemanı. İki filtrede de etkin kernel boyutları en az 3 ve tek tamsayı olmalı |
 | `roi` | null | Tam görüntü veya yarı açık tamsayı kutusu |
 
-Varyant ve etkinlik bayrakları tutarlı olmalı. K1–K2 ve K1–K3 karşılaştırmalarında eşik, alan, bağlantılılık, padding ve kutu çıkarımını sabit tutun. Nihai seçim aynı val ID'lerinde ortak F1@0.50 ile yapılır. Eşitlikte recall, ardından daha basit ayar tercih edilir. Resmî test açılmadan ayarlar dondurulur.
+Varyant ve etkinlik bayrakları tutarlı olmalı. K1–K2 ve K1–K3 karşılaştırmalarında eşik, alan, bağlantılılık, padding ve kutu çıkarımını sabit tutun.
+
+### Validation ve yöntem seçimi
+
+[Validation karar kaydına](../validation_decision.md) göre toplam **12 koşu** planlanır. Her aday aynı 200 sabit `val` örneği ve aynı GT ile değerlendirilir. Eksik koşular seçime alınmaz.
+
+1. **Dokuz K1 koşusu.** `threshold` değerlerini 15, 30, 60 sırasıyla ele alın. Her eşik için `min_area` değerlerini 2, 5, 10 sırasıyla deneyin. Diğer ayarları sabit tutun. Ortak eşik ve minimum alanı yalnızca K1 sonuçlarından seçin.
+2. **Üç ek koşu.** Seçilen ortak değerlerle sırasıyla K2, K3-Opening ve K3-Closing çalıştırın. K3 için iki morfoloji adayından birini seçin. En iyi klasik yöntemi yalnızca validation sonuçlarına göre belirleyin.
+
+IoU ≥ 0,50 için önce en yüksek mikro F1@0.50, eşitlikte en yüksek recall, ardından en düşük FP tercih edilir. Eşitlik sürerse sabit sıradaki ilk aday seçilir. K3 için Opening, Closing'den önce gelir.
+
+Ortak evaluator'ın TP, FP ve FN toplamlarından `F1 = 2TP / (2TP + FP + FN)` ve `recall = TP / (TP + FN)` değerlerini hesaplayın. Oranları kesin kesirlerle veya tamsayı çapraz çarpımıyla karşılaştırın. Payda sıfırsa oranı 0 kabul edin. Yalnızca gösterim için yuvarlayın.
+
+Resmî testten önce K1, K2 ve K3 için nihai config dosyalarını ve SHA256 değerlerini dondurun. Nihai testte parametreleri değiştirmeyin.
 
 ### ROI ve ara görüntüler
 
