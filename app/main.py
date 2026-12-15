@@ -418,14 +418,14 @@ def show_robustness(summary, metadata):
             continue
 
     if chart:
-        st.bar_chart(
+            st.bar_chart(
             chart,
             x="Koşul",
             y="F1",
             color="Yöntem",
             stack=False,
+            color_discrete_sequence=["#64748B", "#2563EB"],
         )
-
     st.caption(
         "Dayanıklılık sonuçları seçilmiş uygun alt kümeye aittir. "
         "Yapay bozulmalar gerçek fabrika koşullarını tamamen temsil etmez."
@@ -440,11 +440,122 @@ def main():
         layout="wide",
     )
 
-    st.title("DefectVision")
+    st.markdown("""
+    <style>
+    .block-container {
+        padding-top: 2rem;
+        padding-bottom: 2rem;
+        max-width: 1600px;
+    }
 
-    st.caption(
-        "PCB Kusur Tespiti ve Yöntem Karşılaştırması"
-    )
+    [data-testid="stSidebar"] {
+        background: #102238;
+    }
+
+    [data-testid="stSidebar"] label,
+    [data-testid="stSidebar"] p,
+    [data-testid="stSidebar"] h2,
+    [data-testid="stSidebar"] h3,
+    [data-testid="stSidebar"] summary {
+        color: #E2E8F0;
+    }
+
+    [data-testid="stSidebar"] input {
+        background: #FFFFFF;
+        color: #102238;
+        border-radius: 8px;
+    }
+
+    [data-testid="stSidebar"] button {
+        background: #2563EB;
+        color: #FFFFFF;
+        border-radius: 8px;
+        border: none;
+    }
+
+    .dv-header {
+        background: linear-gradient(120deg, #102238, #23476A);
+        border-radius: 14px;
+        padding: 28px 32px;
+        margin-bottom: 20px;
+        border-left: 6px solid #38BDF8;
+        box-shadow: 0 5px 18px #10223820;
+    }
+
+    .dv-brand {
+        color: #FFFFFF;
+        font-size: 36px;
+        font-weight: 750;
+        letter-spacing: -1px;
+    }
+
+    .dv-subtitle {
+        color: #CBD5E1;
+        font-size: 15px;
+        margin-top: 6px;
+    }
+
+    .dv-tag {
+        color: #7DD3FC;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        margin-bottom: 8px;
+    }
+
+    [data-testid="stTabs"] [role="tablist"] {
+        gap: 8px;
+        background: #FFFFFF;
+        padding: 8px;
+        border-radius: 12px;
+    }
+
+    [data-testid="stTabs"] [role="tab"] {
+        border-radius: 8px;
+        padding: 12px 18px;
+        font-weight: 600;
+    }
+
+    [data-testid="stTabs"] [aria-selected="true"] {
+        background: #DBEAFE;
+        color: #1D4ED8;
+    }
+
+    [data-testid="stMetric"] {
+        background: #FFFFFF;
+        padding: 20px;
+        border: 1px solid #E2E8F0;
+        border-top: 4px solid #2563EB;
+        border-radius: 12px;
+        box-shadow: 0 3px 12px #10223808;
+    }
+
+    [data-testid="stImage"] img {
+        border-radius: 10px;
+        border: 1px solid #CBD5E1;
+    }
+
+    [data-testid="stDataFrame"] {
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid #CBD5E1;
+    }
+
+    [data-testid="stAlert"] {
+        border-radius: 10px;
+    }
+    </style>
+
+    <div class="dv-header">
+        <div class="dv-tag">
+            INDUSTRIAL VISUAL INSPECTION
+        </div>
+        <div class="dv-brand">DefectVision</div>
+        <div class="dv-subtitle">
+            PCB Kusur Tespiti ve Karşılaştırmalı Performans Analizi
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
     st.sidebar.header("Kontrol Paneli")
 
@@ -689,6 +800,25 @@ def main():
         st.sidebar.info(
             "Kayıtlı test örneği bulunmuyor."
         )
+    overview = st.columns(4)
+
+    overview[0].metric(
+        "Test örneği", len(sample_ids)
+    )
+
+    overview[1].metric(
+        "Klasik tahmin kaydı", len(classical)
+    )
+
+    overview[2].metric(
+        "YOLO tahmin kaydı", len(yolo)
+    )
+
+    overview[3].metric(
+        "Veri modu", "MOCK" if mock_mode else "GERÇEK"
+    )
+
+    st.write("")
 
     # Ana arayüz sekmeleri
     (
