@@ -142,7 +142,11 @@ def validate_names(data: dict[str, Any], issues: list[DatasetIssue]) -> None:
         add_issue(issues, "invalid_class_order", f"Expected class order {CLASS_NAMES}, found {parsed_names}")
 
 
-def validate_data_yaml(root: Path, pilot: bool, issues: list[DatasetIssue]) -> dict[str, Any] | None:
+def required_splits(dataset: str) -> tuple[str, ...]:
+    return SPLITS if dataset == "full" else ("train", "val")
+
+
+def validate_data_yaml(root: Path, dataset: str, issues: list[DatasetIssue]) -> dict[str, Any] | None:
     data = read_yaml(root / "data.yaml", issues)
     if data is None:
         return None
@@ -171,7 +175,7 @@ def validate_data_yaml(root: Path, pilot: bool, issues: list[DatasetIssue]) -> d
                 data_root = root.resolve()
 
     configured: dict[str, Path] = {}
-    for split in ("train", "val") + (() if pilot else ("test",)):
+    for split in required_splits(dataset):
         value = data.get(split)
         if not isinstance(value, str) or not value.strip():
             add_issue(issues, "missing_split_path", f"Missing or invalid '{split}' path")
@@ -188,8 +192,8 @@ def validate_data_yaml(root: Path, pilot: bool, issues: list[DatasetIssue]) -> d
             continue
         configured[split] = resolved
 
-    if pilot and "test" in data:
-        add_issue(issues, "pilot_test_path", "Pilot package must not define a test split")
+    if dataset != "full" and "test" in data:
+        add_issue(issues, f"{dataset}_test_path", "Package must not define a test split")
 
     for split, resolved in configured.items():
         expected = (root / "images" / split).resolve()
@@ -220,7 +224,7 @@ def read_csv_rows(path: Path, issues: list[DatasetIssue], kind: str) -> tuple[li
     return headers, rows
 
 
-def validate_id_map(root: Path, pilot: bool, issues: list[DatasetIssue]) -> dict[str, tuple[str, str]]:
+def validate_id_map(root: Path, dataset: str, issues: list[DatasetIssue]) -> dict[str, tuple[str, str]]:
     path = root / "id_map.csv"
     headers, rows = read_csv_rows(path, issues, "id_map")
     if headers is None:
@@ -240,8 +244,8 @@ def validate_id_map(root: Path, pilot: bool, issues: list[DatasetIssue]) -> dict
         if not sample_id or not stem or split not in SPLITS:
             add_issue(issues, "invalid_id_map_row", "Empty or invalid id_map row", path, sample_id or None, line)
             continue
-        if pilot and split == "test":
-            add_issue(issues, "pilot_test_id", "Pilot id_map must not contain test records", path, sample_id, line)
+        if dataset != "full" and split == "test":
+            add_issue(issues, f"{dataset}_test_id", "Package id_map must not contain test records", path, sample_id, line)
         if sample_id in ids:
             add_issue(issues, "duplicate_id_map_id", f"Duplicate sample_id '{sample_id}'", path, sample_id, line)
             continue
@@ -257,21 +261,16 @@ def validate_id_map(root: Path, pilot: bool, issues: list[DatasetIssue]) -> dict
     return ids
 
 
+def metadata_dirs(root: Path) -> list[Path]:
+    repo = Path(__file__).resolve().parents[2]
+    if root.resolve().parent == repo / "data" / "processed":
+        return [repo / "artifacts" / "data", root.parent]
+    return [root.parent]
+
+
 def validate_manifest(
-    root: Path,
-    pilot: bool,
-    issues: list[DatasetIssue],
-    manifest_path: str | Path | None = None,
+    manifest: Path, issues: list[DatasetIssue]
 ) -> dict[str, tuple[str, str]] | None:
-    if manifest_path is not None:
-        manifest = Path(manifest_path)
-    else:
-        repo_root = Path(__file__).resolve().parents[2]
-        candidates = [
-            repo_root / "artifacts" / "data" / ("pilot_manifest.csv" if pilot else "manifest.csv"),
-            root.parent / ("pilot_manifest.csv" if pilot else "manifest.csv"),
-        ]
-        manifest = next((candidate for candidate in candidates if candidate.is_file()), candidates[0])
     if not manifest.is_file():
         add_issue(
             issues,
@@ -382,7 +381,7 @@ def validate_label(
 
 def validate_images_and_labels(
     root: Path,
-    pilot: bool,
+    dataset: str,
     issues: list[DatasetIssue],
 ) -> tuple[
     dict[str, int],
@@ -403,14 +402,12 @@ def validate_images_and_labels(
     label_stems: dict[str, set[str]] = {split: set() for split in SPLITS}
     all_image_stems: dict[str, str] = {}
 
-    if pilot:
+    if dataset != "full":
         for test_dir in (root / "images" / "test", root / "labels" / "test"):
             if test_dir.exists():
-                add_issue(issues, "pilot_test_images", "Pilot package contains test data", test_dir)
+                add_issue(issues, f"{dataset}_test_images", "Package contains test data", test_dir)
 
-    for split in ("train", "val") + (() if pilot else ("test",)):
-        if pilot and split == "test":
-            continue
+    for split in required_splits(dataset):
         images, labels, _ = list_package_files(root, split, issues)
         image_counts[split] = len(images)
         label_counts[split] = len(labels)
@@ -475,9 +472,28 @@ def valid_sha256(value: Any) -> bool:
     return isinstance(value, str) and len(value) == 64 and all(char in "0123456789abcdefABCDEF" for char in value)
 
 
+def read_export_audit(root: Path, issues: list[DatasetIssue]) -> dict[str, Any]:
+    path = root / "export_audit.json"
+    if not path.is_file():
+        add_issue(issues, "missing_export_audit", "export_audit.json is missing", path)
+        return {}
+    try:
+        with path.open("r", encoding="utf-8") as handle:
+            audit = json.load(handle)
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+        add_issue(issues, "invalid_export_audit", f"Cannot read export_audit.json: {exc}", path)
+        return {}
+    if not isinstance(audit, dict) or not audit:
+        add_issue(issues, "invalid_export_audit", "export_audit.json root must be a non-empty dictionary", path)
+        return {}
+
+    return audit
+
+
 def validate_export_audit(
     root: Path,
-    pilot: bool,
+    audit: dict[str, Any],
+    dataset: str,
     issues: list[DatasetIssue],
     manifest_path: Path | None,
     ground_truth_path: Path | None,
@@ -486,28 +502,22 @@ def validate_export_audit(
     split_class_counts: dict[str, dict[str, int]],
 ) -> tuple[bool, str | None, bool | None, str | None, str, str]:
     path = root / "export_audit.json"
-    if not path.is_file():
-        add_issue(issues, "missing_export_audit", "export_audit.json is missing", path)
-        return False, None, None, None, "unavailable", "unavailable"
-    try:
-        with path.open("r", encoding="utf-8") as handle:
-            audit = json.load(handle)
-    except (json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
-        add_issue(issues, "invalid_export_audit", f"Cannot read export_audit.json: {exc}", path)
-        return False, None, None, None, "unavailable", "unavailable"
-    if not isinstance(audit, dict) or not audit:
-        add_issue(issues, "invalid_export_audit", "export_audit.json root must be a non-empty dictionary", path)
+    if not audit:
         return False, None, None, None, "unavailable", "unavailable"
 
-    dataset = audit.get("dataset")
-    expected_dataset = "pilot" if pilot else "full"
-    if dataset != expected_dataset:
-        add_issue(issues, "audit_dataset_mismatch", f"Audit dataset must be '{expected_dataset}', found '{dataset}'", path)
+    pilot = dataset == "pilot"
+    train_val = dataset == "yolo_train_val"
+    if train_val:
+        for field in ("source_manifest_sha256", "source_ground_truth_sha256"):
+            if not valid_sha256(audit.get(field)):
+                add_issue(issues, "invalid_source_hash", f"Invalid SHA256 for {field}", path)
 
     status = audit.get("status")
     training_allowed = audit.get("training_allowed_by_data_audit")
     visual_review = audit.get("visual_review")
     visual_status = visual_review.get("status") if isinstance(visual_review, dict) else None
+    if train_val and visual_status != "passed":
+        add_issue(issues, "visual_review_not_passed", "Visual review must be passed", path)
     if training_allowed is not True:
         add_issue(issues, "training_not_allowed", "training_allowed_by_data_audit is not true", path)
     if not pilot and status != "frozen":
@@ -523,11 +533,13 @@ def validate_export_audit(
             add_issue(issues, "audit_id_map_hash_mismatch", "id_map_sha256 does not match id_map.csv", path)
 
     manifest_status = "unavailable"
-    if manifest_path is not None and manifest_path.is_file():
+    if train_val and "manifest_sha256" not in audit:
+        add_issue(issues, "missing_manifest_hash", "Missing manifest_sha256", path)
+    elif train_val or manifest_path is not None:
         expected = audit.get("manifest_sha256")
         if not valid_sha256(expected):
             add_issue(issues, "invalid_manifest_hash", "manifest_sha256 must be 64 hexadecimal characters", path)
-        else:
+        elif manifest_path is not None:
             actual = sha256_file(manifest_path)
             if actual.lower() != expected.lower():
                 add_issue(issues, "audit_manifest_hash_mismatch", "manifest_sha256 does not match manifest", path)
@@ -535,23 +547,31 @@ def validate_export_audit(
                 manifest_status = "available"
 
     split_counts = audit.get("split_counts")
+    if train_val and isinstance(split_counts, dict) and set(split_counts) != set(required_splits(dataset)):
+        add_issue(issues, "invalid_audit_split_counts", "Expected train and val counts", path)
     if isinstance(split_counts, dict):
-        for split in ("train", "val") + (() if pilot else ("test",)):
-            if split_counts.get(split) != image_counts.get(split):
+        for split in required_splits(dataset):
+            count = split_counts.get(split)
+            if (train_val and type(count) is not int) or count != image_counts.get(split):
                 add_issue(issues, "audit_split_count_mismatch", f"Audit split count differs for '{split}'", path)
     else:
         add_issue(issues, "invalid_audit_split_counts", "split_counts must be a dictionary", path)
 
     audit_classes = audit.get("class_counts")
     if isinstance(audit_classes, dict):
+        if train_val and set(audit_classes) != set(required_splits(dataset)):
+            add_issue(issues, "invalid_audit_class_counts", "Expected per-split train and val counts", path)
         if set(audit_classes) & set(SPLITS):
-            for split in ("train", "val") + (() if pilot else ("test",)):
+            for split in required_splits(dataset):
                 split_counts = audit_classes.get(split)
                 if not isinstance(split_counts, dict):
                     add_issue(issues, "invalid_audit_class_counts", f"Audit class_counts.{split} must be a dictionary", path)
                     continue
+                if train_val and set(split_counts) != set(CLASS_NAMES):
+                    add_issue(issues, "invalid_audit_class_counts", f"Unexpected classes for {split}", path)
                 for name in CLASS_NAMES:
-                    if split_counts.get(name) != split_class_counts[split].get(name):
+                    count = split_counts.get(name)
+                    if (train_val and type(count) is not int) or count != split_class_counts[split].get(name):
                         add_issue(
                             issues,
                             "audit_class_count_mismatch",
@@ -580,19 +600,16 @@ def validate_export_audit(
 
     ground_truth_status = "unavailable"
     expected_ground_truth_hash = audit.get("ground_truth_sha256")
-    if ground_truth_path is None or not ground_truth_path.is_file():
+    if train_val and "ground_truth_sha256" not in audit:
+        add_issue(issues, "missing_ground_truth_hash", "Missing ground_truth_sha256", path)
+    elif (train_val or ground_truth_path is not None) and not valid_sha256(expected_ground_truth_hash):
+        add_issue(issues, "invalid_ground_truth_hash", "ground_truth_sha256 must be 64 hexadecimal characters", path)
+    elif ground_truth_path is None or not ground_truth_path.is_file():
         add_issue(
             issues,
             "ground_truth_unavailable",
             f"{'Pilot' if pilot else 'Full'} ground truth file is not present; ground_truth_sha256 could not be verified",
             ground_truth_path,
-        )
-    elif not valid_sha256(expected_ground_truth_hash):
-        add_issue(
-            issues,
-            "invalid_ground_truth_hash",
-            "ground_truth_sha256 must be 64 hexadecimal characters",
-            path,
         )
     else:
         try:
@@ -636,8 +653,7 @@ def resolve_ground_truth(
     search_dirs: list[Path] = []
     if manifest_path is not None:
         search_dirs.append(manifest_path.parent)
-    repo_root = Path(__file__).resolve().parents[2]
-    search_dirs.append(repo_root / "artifacts" / "data")
+    search_dirs.extend(metadata_dirs(package_root))
     filename = "pilot_gt.jsonl" if pilot else "ground_truth.jsonl"
     for directory in search_dirs:
         candidate = directory / filename
@@ -660,14 +676,29 @@ def validate_dataset(
         add_issue(issues, "missing_package", f"Dataset package directory does not exist: {package_root}", package_root)
         return DatasetReport(False, False, "pilot" if pilot else "full", str(package_root), {}, {}, {}, issues)
 
-    validate_data_yaml(package_root, bool(pilot), issues)
-    id_map = validate_id_map(package_root, bool(pilot), issues)
-    manifest = validate_manifest(package_root, bool(pilot), issues, manifest_path)
+    audit = read_export_audit(package_root, issues)
+    dataset = "pilot" if pilot else "full"
+    if not pilot and audit.get("dataset") == "yolo_train_val":
+        dataset = "yolo_train_val"
+    if audit and audit.get("dataset") != dataset:
+        add_issue(issues, "audit_dataset_mismatch", f"Expected dataset '{dataset}'", package_root / "export_audit.json")
+
+    validate_data_yaml(package_root, dataset, issues)
+    id_map = validate_id_map(package_root, dataset, issues)
+    if manifest_path is None:
+        filename = "pilot_manifest.csv" if pilot else "manifest.csv"
+        candidates = [directory / filename for directory in metadata_dirs(package_root)]
+        resolved_manifest = next((p for p in candidates if p.is_file()), candidates[0])
+    else:
+        resolved_manifest = Path(manifest_path)
+    manifest = validate_manifest(resolved_manifest, issues)
     image_counts, label_counts, class_counts, image_stems, label_stems, split_class_counts = validate_images_and_labels(
-        package_root, bool(pilot), issues
+        package_root, dataset, issues
     )
 
     if manifest is not None:
+        if dataset == "yolo_train_val" and any(split == "test" for split, _ in manifest.values()):
+            add_issue(issues, "manifest_test_id", "Training manifest contains test records")
         manifest_ids = set(manifest)
         id_map_ids = set(id_map)
         for sample_id in sorted(id_map_ids - manifest_ids):
@@ -687,7 +718,7 @@ def validate_dataset(
         manifest_split_counts = {split: 0 for split in SPLITS}
         for split, _ in manifest.values():
             manifest_split_counts[split] += 1
-        for split in ("train", "val") + (() if pilot else ("test",)):
+        for split in required_splits(dataset):
             if manifest_split_counts[split] != image_counts[split]:
                 add_issue(
                     issues,
@@ -695,7 +726,7 @@ def validate_dataset(
                     f"Manifest count differs from package count for split '{split}'",
                 )
 
-    for split in ("train", "val") + (() if pilot else ("test",)):
+    for split in required_splits(dataset):
         if split not in image_stems or not image_stems[split]:
             add_issue(issues, "empty_split", f"Split '{split}' has no images")
         if image_counts[split] != label_counts[split]:
@@ -718,17 +749,6 @@ def validate_dataset(
         if stem not in label_stems[split]:
             add_issue(issues, "missing_id_map_label", f"id_map stem '{stem}' has no label", sample_id=sample_id)
 
-    resolved_manifest = None
-    if manifest_path is not None:
-        resolved_manifest = Path(manifest_path)
-    elif manifest is not None:
-        repo_root = Path(__file__).resolve().parents[2]
-        candidates = [
-            repo_root / "artifacts" / "data" / ("pilot_manifest.csv" if pilot else "manifest.csv"),
-            package_root.parent / ("pilot_manifest.csv" if pilot else "manifest.csv"),
-        ]
-        resolved_manifest = next((candidate for candidate in candidates if candidate.is_file()), candidates[0])
-
     resolved_ground_truth, ground_truth_hint = resolve_ground_truth(
         package_root,
         bool(pilot),
@@ -737,7 +757,8 @@ def validate_dataset(
     )
     audit_training_ready, audit_status, audit_training_allowed, visual_status, verified_ground_truth, manifest_status = validate_export_audit(
         package_root,
-        bool(pilot),
+        audit,
+        dataset,
         issues,
         resolved_manifest if resolved_manifest and resolved_manifest.is_file() else None,
         resolved_ground_truth,
@@ -748,6 +769,7 @@ def validate_dataset(
     excluded_from_acceptance = {
         "external_manifest_unavailable",
         "training_not_allowed",
+        "visual_review_not_passed",
         "ground_truth_unavailable",
     }
     structural_issues = [issue for issue in issues if issue.code not in excluded_from_acceptance]
@@ -756,6 +778,7 @@ def validate_dataset(
         not structural_issues
         and audit_training_ready
         and not pilot
+        and (dataset != "yolo_train_val" or visual_status == "passed")
         and manifest_status == "available"
         and ground_truth_status == "available"
     )
