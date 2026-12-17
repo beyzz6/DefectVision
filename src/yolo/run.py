@@ -13,7 +13,7 @@ from src.evaluation import evaluate
 
 from .config import DEFAULT_CONFIG_PATH, load_config
 from .inference import ModelUnavailableError, detect, inference_options, load_model
-from .metadata import utc_now, write_model_meta
+from .metadata import canonical_sha256, utc_now, write_model_meta
 from .smoke import mock_predict
 from .validate_dataset import SPLITS, read_export_audit, validate_data_yaml, validate_id_map
 from .weights import calculate_sha256
@@ -96,11 +96,12 @@ def _prediction(row, path, model, config, experiment):
 def run_batch(
     *, manifest, data_root, split, experiment_id, output_dir, is_mock,
     condition="clean", config=DEFAULT_CONFIG_PATH, model_path=None,
-    expected_sha256=None, confidence=None,
+    expected_sha256=None, confidence=None, _model_loader=None, _decision=None, _method_bytes=None,
 ) -> Path:
     if condition != "clean":
         raise ValueError("Only condition='clean' is supported for unmodified YOLO export images")
     cfg = load_config(config)
+    source_digest = canonical_sha256(cfg)
     if confidence is not None:
         cfg["inference"]["confidence"] = confidence
     inference_options(cfg)
@@ -112,6 +113,14 @@ def run_batch(
     if is_mock and (model_path is not None or expected_sha256 is not None):
         raise ValueError("Mock mode does not accept weights")
     scope, paths = resolve_samples(manifest, data_root, split)
+    if split == "test" and not is_mock:
+        if (not _decision or _decision.get("is_mock") is not False or _decision.get("complete") is not True
+                or _decision.get("selection_split") != "val" or not expected_sha256
+                or _decision.get("model_sha256") != expected_sha256
+                or _decision.get("selected_confidence") != cfg["inference"]["confidence"]
+                or _decision.get("source_config_canonical_sha256") != source_digest
+                or _method_bytes is None):
+            raise ValueError("Real test requires a frozen decision via src.yolo.evaluation")
     base = Path(output_dir).resolve() / ("mock" if is_mock else "real")
     out = base / experiment_id
     if out.resolve() != out:
@@ -120,14 +129,22 @@ def run_batch(
     json.dumps(cfg, allow_nan=False)
     out.mkdir(parents=True, exist_ok=False)
     method_config = out / "method_config.json"
-    write_model_meta(method_config, cfg)
+    if _method_bytes is None:
+        write_model_meta(method_config, cfg)
+    else:
+        if canonical_sha256(json.loads(_method_bytes)) != canonical_sha256(cfg):
+            raise ValueError("Locked method config content differs")
+        method_config.write_bytes(_method_bytes)
     config_hash = calculate_sha256(method_config)
+    if _decision is not None and config_hash != _decision.get("method_config_sha256"):
+        raise ValueError("Test method config differs from the frozen decision")
     meta = {
         **experiment, "schema_version": evaluate.SCHEMA_VERSION,
         "started_at": utc_now(), "complete": False,
         "n_expected": len(scope), "n_processed": 0, "n_errors": 0,
         "config": cfg, "config_sha256": config_hash, "method_config_sha256": config_hash,
         "source_config_sha256": calculate_sha256(config),
+        "source_config_canonical_sha256": source_digest,
         "manifest_sha256": calculate_sha256(manifest),
         "id_map_sha256": calculate_sha256(Path(data_root) / "id_map.csv"),
         "model_name": cfg["model"]["name"], "model_path": str(model_path) if model_path else None,
@@ -142,7 +159,8 @@ def run_batch(
         try:
             if not model_path:
                 raise ModelUnavailableError("model_unavailable: model_path required")
-            model, weight = load_model(model_path, expected_sha256)
+            loader = load_model if _model_loader is None else _model_loader
+            model, weight = loader(model_path, expected_sha256)
             meta.update(model_sha256=weight.sha256, weight_sha256_status=weight.status)
         except Exception as exc:
             failure = f"{type(exc).__name__}: {exc}"
