@@ -77,3 +77,61 @@ dizinlerinin üzerine yazılmaz.
 `mean_ms` ve `median_ms`, batch’in `timing_scope` alanıyla birlikte okunur.
 Klasik pilotta bunlar batch detect süreleridir. CPU benchmark için PRD §7’deki
 ayrı ısınma, tekrar ve ölçüm protokolü uygulanır.
+
+## YOLO validation teslimi — Işıl'ın ortak değerlendirmesi
+
+Bu akış Nisanur'un kaydettiği tahminleri okur; eğitim, çıkarım ve confidence
+seçimi yapmaz. `src/yolo`, klasik adaptör, arayüz ve dayanıklılık koşucusunu
+değiştirmez. PyTorch, Ultralytics, görüntü dosyaları veya ağırlık dosyası gerekmez.
+Ortak sınıftan bağımsız TP/FP/FN ve F1, Nisanur'un sınıflı mAP sonuçlarından
+ayrı tutulur. Test ve dayanıklılık görevleri bu toplu validation akışında reddedilir.
+
+[Örnek YOLO görev listesi](../configs/yolo_validation_tasks.example.json),
+PRD'deki 0.15/0.25/0.35/0.50 adaylarının her biri için bağımsız bir teslim dizini
+tanımlar. Her dizinde Nisanur'un adaptörünün ürettiği şu dört dosya bulunmalı:
+
+- `predictions.jsonl`
+- `errors.jsonl` (hata yoksa boş dosya)
+- `run_meta.json`
+- `method_config.json` (o koşunun çözülmüş inference ayarları)
+
+`method_config.json`, confidence değeri başlangıçta `null` olan kaynak
+`configs/yolo.json` ile karıştırılmamalı. Başka konumdaysa göreve `method_config`+yolu yazılabilir. Görevin `method` değeri `yolo`, `split` değeri `val`,
+`condition` değeri `clean` olmalıdır. Klasik görev listeleri aynı biçimde çalışır.
+
+Gerçek YOLO tesliminde `expected_manifest_sha256`,
+`expected_ground_truth_sha256`, `expected_images` ve `expected_model_sha256`
+kilitleri gerekir. Manifest/GT dosyaları bu kilitlerle ve batch metadata'sıyla
+karşılaştırılır. Model hash'i Nisanur'un doğruladığı checkpoint kaydından alınır;
+adaylar için ortak değer görev listesinin kökünde tanımlanabilir. Örnekte
+`expected_model_sha256: null` bilinçli olarak değerlendirmeyi engeller; gerçek
+hash gelmeden sahte bir değer girilmez.
+
+Örnekteki manifest/GT hash'leri daha önce kabul edilen **800 train / 200 val**
+teslimine aittir; `expected_images: 200` yalnız val kapsamıdır. Kendi tesliminiz
+ana 1.500 örneklik manifest/GT ise her iki kilidi de o dosyaların gerçek hash'iyle
+değiştirin; kaynak ve alt küme hash'leri birbirinin yerine kullanılamaz.
+
+Ön kontrol gerçek YOLO11n yöntem ayarını, model kimliğini, NMS IoU/max_det,
+aday confidence değerini, kutu sınıflarını/skorlarını ve tahminlerin kaydedilen
+confidence altında olmadığını kontrol eder. Geçerli `boxes: []` başarıdır;
+eksik kayıt, hata, uyuşmayan hash/scope/config ilgili görevi engeller.
+Bir adayın engellenmesi diğer geçerli adayın değerlendirmesini engellemez.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m src.evaluation.run_batch --tasks configs/yolo_validation_tasks.example.json --check-only --report artifacts/evaluation/yolo-val-check-v1.json
+.\.venv\Scripts\python.exe -B -m src.evaluation.run_batch --tasks configs/yolo_validation_tasks.example.json --report artifacts/evaluation/yolo-val-run-v1.json
+```
+
+Ön kontrol `ready` olunca ikinci komut her aday için mevcut ortak evaluator ile
+ayrı summary/per-image/per-class recall üretir. Otomatik kazanan seçilmez;
+Nisanur aday sonuçlarına göre confidence ayarını kesinleştirir. Girdi dosyaları
+değiştirilmez, eski sonuç ve raporların üzerine yazılmaz.
+
+`expected_model_sha256` ile `reported_model_sha256` yalnız teslimin model
+kimliği tutarlılığını denetler. `model_verification=batch_metadata_only`,
+ağırlık baytlarının bu akışta bağımsız doğrulanmadığını açıkça belirtir;
+evaluator'ın `model_sha256` alanı bu nedenle `null` kalır. Gerçek test için
+mevcut evaluator'ın `--model` ve dondurulmuş config/model hash kontrolleri
+aynen geçerlidir; validation akışı bu kapıyı açmaz. `detect only` zamanları
+ortak CPU benchmark sonucu olarak gösterilmez.

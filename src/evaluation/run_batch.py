@@ -1,4 +1,4 @@
-"""Preflight and evaluate a task list of K1/K2/K3 pilot deliveries."""
+"""Preflight and evaluate classical pilot and YOLO validation deliveries."""
 
 import argparse
 import hashlib
@@ -34,9 +34,19 @@ def read_tasks(path):
         if not isinstance(task, dict):
             raise ValueError(f"Task {index} must be an object")
         config = {key: task.get(key) for key in ("experiment_id", "method", "condition", "split", "is_mock")}
-        config = validate_config(dict(config, prediction_kind="classical", seed=job_list.get("seed")))
-        if config["method"] not in METHODS or config["split"] not in {"train", "val"}:
-            raise ValueError(f"Task {index}: expected K1/K2/K3 and train or val")
+        kind = "yolo" if config["method"] == "yolo" else "classical"
+        config = validate_config(dict(config, prediction_kind=kind, seed=job_list.get("seed")))
+        if ((kind == "classical" and (config["method"] not in METHODS
+                                     or config["split"] not in {"train", "val"}))
+                or (kind == "yolo" and (config["split"] != "val" or config["condition"] != "clean"))):
+            raise ValueError(f"Task {index}: expected K1/K2/K3 train/val or clean YOLO val")
+        for key in ("expected_manifest_sha256", "expected_ground_truth_sha256", "expected_images",
+                    "expected_model_sha256"):
+            if key in job_list:
+                config[key] = job_list[key]
+        for key in ("expected_model_sha256", "confidence"):
+            if key in task:
+                config[key] = task[key]
         name = config["experiment_id"].casefold()
         if name in seen:
             raise ValueError(f"Duplicate experiment_id: {config['experiment_id']}")
@@ -44,8 +54,9 @@ def read_tasks(path):
         batch = task_path(base, task, "batch_dir")
         files = dict(shared, predictions=batch / "predictions.jsonl", errors=batch / "errors.jsonl",
                      run_meta=batch / "run_meta.json")
+        config_name = "method_config.json" if kind == "yolo" else "config.json"
         files["method_config"] = (
-            task_path(base, task, "method_config") if "method_config" in task else batch / "config.json")
+            task_path(base, task, "method_config") if "method_config" in task else batch / config_name)
         jobs.append((config, files))
     return jobs, hashlib.sha256(content).hexdigest()
 
@@ -57,6 +68,10 @@ def run_task(config, files, output_root, *, check_only=False):
         report.update({key: config[key] for key in ("experiment_id", "method", "split", "condition", "is_mock")})
         report["output"] = None
         report["timing_scope"] = batch.get("timing_scope") if batch is not None else None
+        if config["prediction_kind"] == "yolo":
+            report.update(confidence=config.get("confidence"),
+                          reported_model_sha256=batch.get("model_sha256") if batch else None,
+                          model_verification="batch_metadata_only")
         destination = output_root / config["experiment_id"]
         if destination.exists():
             report["issues"].append(issue("output_exists", f"Evaluation already exists: {destination}"))
@@ -67,6 +82,9 @@ def run_task(config, files, output_root, *, check_only=False):
         run_config = dict(config, manifest_sha256=report["files"]["manifest"]["sha256"],
                           method_config_sha256=report["files"]["method_config"]["sha256"],
                           timing_scope=report["timing_scope"], prediction_code_sha=batch.get("commit_sha"))
+        if config["prediction_kind"] == "yolo":
+            run_config.update(reported_model_sha256=batch.get("model_sha256"),
+                              model_verification="batch_metadata_only")
         config_path = scratch / "evaluation_config.json"
         config_path.write_text(json.dumps(run_config, indent=2) + "\n", encoding="utf-8")
         try:
@@ -110,7 +128,7 @@ def main():
             with args.report.open("x", encoding="utf-8", newline="\n") as stream:
                 stream.write(encoded)
     except (OSError, ValueError) as error:
-        parser.exit(2, f"Pilot evaluation rejected: {error}\n")
+        parser.exit(2, f"Batch evaluation rejected: {error}\n")
     print(encoded, end="")
     return 1 if result["status"] == "incomplete" else 0
 

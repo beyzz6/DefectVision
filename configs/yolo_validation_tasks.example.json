@@ -1,0 +1,47 @@
+{
+  "manifest": "../artifacts/data/yolo_train_val/manifest.csv",
+  "ground_truth": "../artifacts/data/yolo_train_val/ground_truth.jsonl",
+  "seed": 42,
+  "expected_manifest_sha256": "0a8a79621c4dbf230ea5bde29a07348bc679bb3c9df5a014a7cf2de8137c8e80",
+  "expected_ground_truth_sha256": "df7ba5e7cd8f44fcd19bbfe65733def061f5759ecdfe3680c20f9e21447129fe",
+  "expected_images": 200,
+  "expected_model_sha256": null,
+  "tasks": [
+    {
+      "experiment_id": "yolo-val-conf-015-eval-v1",
+      "method": "yolo",
+      "split": "val",
+      "condition": "clean",
+      "is_mock": false,
+      "confidence": 0.15,
+      "batch_dir": "../artifacts/yolo/incoming/nisa-val-conf-015"
+    },
+    {
+      "experiment_id": "yolo-val-conf-025-eval-v1",
+      "method": "yolo",
+      "split": "val",
+      "condition": "clean",
+      "is_mock": false,
+      "confidence": 0.25,
+      "batch_dir": "../artifacts/yolo/incoming/nisa-val-conf-025"
+    },
+    {
+      "experiment_id": "yolo-val-conf-035-eval-v1",
+      "method": "yolo",
+      "split": "val",
+      "condition": "clean",
+      "is_mock": false,
+      "confidence": 0.35,
+      "batch_dir": "../artifacts/yolo/incoming/nisa-val-conf-035"
+    },
+    {
+      "experiment_id": "yolo-val-conf-050-eval-v1",
+      "method": "yolo",
+      "split": "val",
+      "condition": "clean",
+      "is_mock": false,
+      "confidence": 0.5,
+      "batch_dir": "../artifacts/yolo/incoming/nisa-val-conf-050"
+    }
+  ]
+}
