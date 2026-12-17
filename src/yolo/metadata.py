@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from datetime import datetime, timezone
@@ -10,6 +11,11 @@ from .environment import collect_environment
 
 
 VALID_STATUSES = {"planned", "running", "completed", "failed", "interrupted"}
+
+
+def canonical_sha256(data: dict) -> str:
+    encoded = json.dumps(data, ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def utc_now() -> str:
