@@ -118,6 +118,42 @@ class TestDataLoader(unittest.TestCase):
 
         self.assertEqual(list(result), ["pcb_002"])
 
+    def test_classical_prediction_filter(self):
+        path = self.root / "predictions.jsonl"
+
+        for method in ("K1", "K2", "K3", "classical"):
+            with self.subTest(method=method):
+                records = [
+                    {
+                        "sample_id": "pcb_001",
+                        "method": method,
+                        "condition": "shift3",
+                        "boxes": [],
+                        "is_mock": True,
+                    },
+                    {
+                        "sample_id": "pcb_002",
+                        "method": "yolo",
+                        "condition": "shift3",
+                        "boxes": [],
+                        "is_mock": True,
+                    },
+                ]
+
+                path.write_text(
+                    "\n".join(json.dumps(r) for r in records),
+                    encoding="utf-8",
+                )
+
+                result = load_predictions(
+                    path,
+                    method="classical",
+                    condition="shift3",
+                )
+
+                self.assertEqual(list(result), ["pcb_001"])
+                self.assertEqual(result["pcb_001"]["method"], method)
+
     def test_sample_selection(self):
         manifest = {
             "pcb_001": {"split": "train"},

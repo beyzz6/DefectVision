@@ -171,7 +171,7 @@ class TestRobustnessRun(unittest.TestCase):
             )
 
             manifest = [{
-                "sample_id": "sample_001",
+                "sample_id": "group_001/sample_001",
                 "group_id": "group_001",
                 "reference_path": "reference.png",
                 "test_path": "test.png",
@@ -183,7 +183,7 @@ class TestRobustnessRun(unittest.TestCase):
 
             ground_truth = [{
                 "schema_version": "1.0",
-                "sample_id": "sample_001",
+                "sample_id": "group_001/sample_001",
                 "split": "test",
                 "width": 640,
                 "height": 640,
@@ -230,16 +230,16 @@ class TestRobustnessRun(unittest.TestCase):
                 )
 
                 self.assertEqual(
-                    gt["sample_001"]["boxes"][0]["bbox"],
+                    gt["group_001/sample_001"]["boxes"][0]["bbox"],
                     bbox
                 )
 
                 self.assertTrue(
-                    gt["sample_001"]["is_mock"]
+                    gt["group_001/sample_001"]["is_mock"]
                 )
 
                 result_image = cv2.imread(
-                    str(condition_dir / "images" / "sample_001.png"),
+                    str(condition_dir / "images" / "group_001/sample_001.png"),
                     cv2.IMREAD_UNCHANGED
                 )
 
@@ -274,6 +274,42 @@ class TestRobustnessRun(unittest.TestCase):
             )
 
             np.testing.assert_array_equal(reference, image)
+
+            relocated = run_dir.rename(root / "relocated")
+
+            for condition in expected:
+                rows = load_manifest(
+                    relocated / condition / "manifest.csv"
+                )
+
+                row = rows[0]
+
+                for field in (
+                    "reference_path",
+                    "test_path",
+                    "annotation_path"
+                ):
+                    value = row[field]
+
+                    self.assertFalse(Path(value).is_absolute())
+                    self.assertNotIn(chr(92), value)
+                    self.assertNotIn("..", value.split("/"))
+                    self.assertTrue((relocated / value).is_file())
+
+                self.assertEqual(
+                    row["test_path"],
+                    f"{condition}/images/group_001/sample_001.png"
+                )
+
+                self.assertEqual(
+                    (relocated / row["reference_path"]).read_bytes(),
+                    (root / "reference.png").read_bytes()
+                )
+
+                self.assertEqual(
+                    (relocated / row["annotation_path"]).read_bytes(),
+                    (root / "annotation.txt").read_bytes()
+                )
 
 
 if __name__ == "__main__":

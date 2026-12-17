@@ -3,6 +3,7 @@ import csv
 import json
 from uuid import uuid4
 from pathlib import Path
+from shutil import copy2
 
 import cv2
 
@@ -290,12 +291,15 @@ def prepare_condition(
     selection: dict,
     config: dict,
     data_root: str | Path,
-    output_root: str | Path
+    output_root: str | Path,
+    *,
+    portable: bool = False
 ) -> Path:
     """Tek bir deney koşulunun çıktılarını hazırlar."""
 
     data_root = Path(data_root).resolve()
-    condition_dir = Path(output_root).resolve() / condition
+    package_root = Path(output_root).resolve()
+    condition_dir = package_root / condition
 
     condition_dir.mkdir(parents=True, exist_ok=False)
 
@@ -328,15 +332,35 @@ def prepare_condition(
 
         new_row = dict(row)
 
-        new_row["test_path"] = output_path.as_posix()
+        if portable:
+            new_row["test_path"] = (
+                output_path.relative_to(package_root).as_posix()
+            )
 
-        new_row["reference_path"] = (
-            data_root / row["reference_path"]
-        ).as_posix()
+            for field in ("reference_path", "annotation_path"):
+                source = (data_root / row[field]).resolve(strict=True)
+                relative = source.relative_to(data_root)
+                target = package_root / "source" / relative
 
-        new_row["annotation_path"] = (
-            data_root / row["annotation_path"]
-        ).as_posix()
+                target.parent.mkdir(parents=True, exist_ok=True)
+
+                if not target.exists():
+                    copy2(source, target)
+
+                new_row[field] = target.relative_to(
+                    package_root
+                ).as_posix()
+
+        else:
+            new_row["test_path"] = output_path.as_posix()
+
+            new_row["reference_path"] = (
+                data_root / row["reference_path"]
+            ).as_posix()
+
+            new_row["annotation_path"] = (
+                data_root / row["annotation_path"]
+            ).as_posix()
 
         transformed_manifest.append(new_row)
 
@@ -399,7 +423,8 @@ def prepare_robustness_run(
             selection=selection,
             config=config,
             data_root=data_root,
-            output_root=run_dir
+            output_root=run_dir,
+            portable=True
         )
 
     return run_dir
