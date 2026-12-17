@@ -54,8 +54,9 @@ onlar adına düzeltilmez. Aşağıdaki bulgular sahiplerine iletilmelidir:
   --import-mode=importlib`; kalıcı ortak yapılandırma veya dosya adı değişikliği
   ilgili sahiplerce yapılmalı. Bu PR ortak pytest yapılandırmasını değiştirmez.
 
-Bu PR yalnız veri teslimi, mevcut onay kararı ve bağımlılık kaydını içerir;
-`app`, `src/robustness`, diğer kişilerin testleri ve kök pytest ayarlarına
+Bu çalışma veri teslimi, mevcut onay kararı, bağımlılık kaydı ve Işıl'ın ortak
+değerlendiricisindeki YOLO validation teslim desteğini kapsar. `app`,
+`src/robustness`, `src/yolo`, diğer kişilerin testleri ve kök pytest ayarlarına
 uygulama değişikliği içermez.
 
 ## Bekleyen ortak CPU ölçümü kararı

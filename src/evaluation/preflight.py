@@ -2,6 +2,8 @@
 
 import csv
 import json
+import math
+import re
 import shutil
 
 from .evaluate import (
@@ -64,6 +66,14 @@ def check_batch_meta(batch, method_config, inputs, config, counts, issues):
         if actual is not None and batch.get(field) != actual:
             issues.append(issue("hash_mismatch", f"Batch {field} differs from the supplied file",
                                 file=role, path=inputs[role]["path"], expected=batch.get(field), actual=actual))
+    if ("method_config_sha256" in batch
+            and inputs["method_config"].get("sha256") is not None
+            and batch["method_config_sha256"] != inputs["method_config"]["sha256"]):
+        issues.append(issue("hash_mismatch", "Batch method_config_sha256 differs from the supplied file",
+                            file="method_config"))
+    if "prediction_kind" in batch and batch["prediction_kind"] != config["prediction_kind"]:
+        issues.append(issue("metadata_mismatch", "Batch prediction_kind differs from the task",
+                            field="prediction_kind"))
 
     if method_config is not None:
         if method_config.get("variant") != config["method"]:
@@ -84,9 +94,77 @@ def check_batch_meta(batch, method_config, inputs, config, counts, issues):
         issues.append(issue("batch_incomplete", "Batch run_meta.json reports complete=false"))
 
 
+def check_input_locks(inputs, config, issues):
+    required = config["prediction_kind"] == "yolo" and not config["is_mock"]
+    for role in ("manifest", "ground_truth"):
+        key = f"expected_{role}_sha256"
+        expected = config.get(key)
+        if expected is None and not required:
+            continue
+        if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+            issues.append(issue("invalid_input_lock", f"A SHA256 lock is required: {key}", file=role))
+        elif inputs.get(role, {}).get("sha256") not in (None, expected):
+            issues.append(issue("hash_mismatch", f"Supplied {role} differs from the task lock", file=role))
+
+
+def check_yolo_delivery(batch, method_config, config, scope, predictions, issues):
+    """Check persisted YOLO outputs without importing the model or its adapter."""
+    expected_images = config.get("expected_images")
+    if (expected_images is not None or not config["is_mock"]):
+        if type(expected_images) is not int or expected_images < 1:
+            issues.append(issue("invalid_scope_lock", "YOLO requires a positive expected_images"))
+        elif scope is not None and len(scope) != expected_images:
+            issues.append(issue("scope_mismatch", "Manifest validation count differs from expected_images"))
+
+    if not config["is_mock"]:
+        expected = config.get("expected_model_sha256")
+        if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+            issues.append(issue("invalid_model_lock", "YOLO requires expected_model_sha256"))
+        elif batch is not None and batch.get("model_sha256") != expected:
+            issues.append(issue("model_hash_mismatch", "Batch model hash differs from the task lock"))
+
+    if method_config is None:
+        return
+    model = method_config.get("model")
+    if not isinstance(model, dict) or model.get("name") != "yolo11n":
+        issues.append(issue("config_mismatch", "Expected the agreed yolo11n model"))
+    elif batch is not None and batch.get("model_name") != model["name"]:
+        issues.append(issue("metadata_mismatch", "Batch model_name differs from method config", field="model_name"))
+    inference = method_config.get("inference")
+    if not isinstance(inference, dict):
+        issues.append(issue("invalid_inference_config", "Missing inference settings"))
+        return
+    valid = {}
+    for field in ("confidence", "iou"):
+        value = inference.get(field)
+        valid[field] = type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 1
+        if not valid[field]:
+            issues.append(issue("invalid_inference_config", f"Invalid inference {field}"))
+    if type(inference.get("max_det")) is not int or inference["max_det"] < 1:
+        issues.append(issue("invalid_inference_config", "Invalid inference max_det"))
+    if "confidence" in config or not config["is_mock"]:
+        expected = config.get("confidence")
+        if (type(expected) not in (int, float) or not math.isfinite(expected)
+                or not 0 <= expected <= 1 or expected != inference.get("confidence")):
+            issues.append(issue("confidence_mismatch", "Task confidence differs from inference config"))
+    if valid["confidence"]:
+        for sample_id, row in (predictions or {}).items():
+            boxes = row.get("boxes")
+            if not isinstance(boxes, list):
+                continue
+            for box in boxes:
+                if not isinstance(box, dict):
+                    continue  # The common record validator reports malformed boxes.
+                score = box.get("confidence")
+                if type(score) in (int, float) and score < inference["confidence"]:
+                    issues.append(issue("below_confidence", "Prediction is below the recorded threshold",
+                                        sample_id=sample_id))
+
+
 def preflight(files, config, scratch):
     issues = []
     snapshots, docs, inputs = load_delivery(files, scratch, issues)
+    check_input_locks(inputs, config, issues)
     manifest, gt = docs.get("manifest"), docs.get("ground_truth")
     predictions, errors = docs.get("predictions"), docs.get("errors")
     batch = docs.get("run_meta")
@@ -128,6 +206,8 @@ def preflight(files, config, scratch):
               "n_processed": n_successful, "n_errors": n_failed, "complete": complete}
     if batch is not None:
         check_batch_meta(batch, docs.get("method_config"), inputs, config, counts, issues)
+    if config["prediction_kind"] == "yolo":
+        check_yolo_delivery(batch, docs.get("method_config"), config, scope, predictions, issues)
 
     report = {
         "status": "blocked" if issues else "ready",
