@@ -424,7 +424,7 @@ def show_robustness(summary, metadata):
             y="F1",
             color="Yöntem",
             stack=False,
-            color_discrete_sequence=["#64748B", "#2563EB"],
+
         )
     st.caption(
         "Dayanıklılık sonuçları seçilmiş uygun alt kümeye aittir. "

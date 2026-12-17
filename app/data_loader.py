@@ -120,12 +120,28 @@ def load_predictions(file_path, method, condition):
     """Belirtilen yöntem ve koşula ait tahminleri okur."""
     records = load_jsonl(file_path)
 
+    methods = (
+        {"classical", "K1", "K2", "K3"}
+        if method == "classical"
+        else {method}
+    )
+
     selected = [
         record
         for record in records
-        if record.get("method") == method
+        if record.get("method") in methods
         and record.get("condition") == condition
     ]
+
+    if method == "classical":
+        selected_methods = {
+            record["method"] for record in selected
+        }
+
+        if len(selected_methods) > 1:
+            raise ValueError(
+                "Tek bir klasik yonteme ait tahmin dosyasi secin."
+            )
 
     return index_by_sample_id(selected)
 
