@@ -1,0 +1,21 @@
+{
+  "variant": "K3",
+  "threshold": 15,
+  "min_area": 10,
+  "connectivity": 8,
+  "padding": 0,
+  "grayscale": true,
+  "gaussian_enabled": false,
+  "gaussian_kernel": [
+    3,
+    3
+  ],
+  "gaussian_sigma": 0,
+  "morphology_enabled": true,
+  "morphology_operation": "closing",
+  "morphology_kernel": [
+    3,
+    3
+  ],
+  "roi": null
+}
