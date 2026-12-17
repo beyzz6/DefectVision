@@ -1,0 +1,127 @@
+{
+  "experiment_id": "yolo11n_val_results_001",
+  "split": "val",
+  "evaluation_id": "yolo11n_val_eval_001",
+  "training_id": "yolo11n_full_001",
+  "validation_decision_id": "yolo11n_val_sweep_001",
+  "approval_status": "unconfirmed",
+  "operating_confidence": 0.5,
+  "area_limits_px2": [
+    1202.88,
+    1751.4000000000005
+  ],
+  "area_method": "validation GT, linear P33/P67, upper bound inclusive",
+  "common": [
+    {
+      "iou_threshold": 0.5,
+      "operator": ">=",
+      "n_images": 200,
+      "n_gt": 1185,
+      "n_pred": 1165,
+      "tp": 1073,
+      "fp": 92,
+      "fn": 112,
+      "precision": 0.9210300429184549,
+      "recall": 0.9054852320675105,
+      "f1": 0.9131914893617021,
+      "mean_matched_iou": 0.8532074845630071
+    },
+    {
+      "iou_threshold": 0.33,
+      "operator": ">",
+      "n_images": 200,
+      "n_gt": 1185,
+      "n_pred": 1165,
+      "tp": 1079,
+      "fp": 86,
+      "fn": 106,
+      "precision": 0.9261802575107296,
+      "recall": 0.9105485232067511,
+      "f1": 0.9182978723404255,
+      "mean_matched_iou": 0.8509340111949838
+    }
+  ],
+  "classified": {
+    "map50": 0.9302551974800358,
+    "map50_95": 0.7060200074477124,
+    "precision": 0.9208936699661884,
+    "recall": 0.8678774681473292,
+    "pr_confidence": 0.6046046046046046
+  },
+  "errors_by_true_class": [
+    {
+      "class_name": "open",
+      "n_gt": 224,
+      "tp": 206,
+      "fn": 18,
+      "class_mismatch": 18,
+      "recall": 0.9196428571428571
+    },
+    {
+      "class_name": "short",
+      "n_gt": 176,
+      "tp": 147,
+      "fn": 29,
+      "class_mismatch": 8,
+      "recall": 0.8352272727272727
+    },
+    {
+      "class_name": "mousebite",
+      "n_gt": 222,
+      "tp": 195,
+      "fn": 27,
+      "class_mismatch": 4,
+      "recall": 0.8783783783783784
+    },
+    {
+      "class_name": "spur",
+      "n_gt": 179,
+      "tp": 151,
+      "fn": 28,
+      "class_mismatch": 6,
+      "recall": 0.8435754189944135
+    },
+    {
+      "class_name": "copper",
+      "n_gt": 169,
+      "tp": 162,
+      "fn": 7,
+      "class_mismatch": 1,
+      "recall": 0.9585798816568047
+    },
+    {
+      "class_name": "pin-hole",
+      "n_gt": 215,
+      "tp": 212,
+      "fn": 3,
+      "class_mismatch": 3,
+      "recall": 0.986046511627907
+    }
+  ],
+  "errors_by_size": [
+    {
+      "size_group": "Küçük",
+      "n_gt": 391,
+      "tp": 367,
+      "fn": 24,
+      "class_mismatch": 6,
+      "recall": 0.9386189258312021
+    },
+    {
+      "size_group": "Orta",
+      "n_gt": 403,
+      "tp": 368,
+      "fn": 35,
+      "class_mismatch": 11,
+      "recall": 0.913151364764268
+    },
+    {
+      "size_group": "Büyük",
+      "n_gt": 391,
+      "tp": 338,
+      "fn": 53,
+      "class_mismatch": 23,
+      "recall": 0.8644501278772379
+    }
+  ]
+}
