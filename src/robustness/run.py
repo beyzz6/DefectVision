@@ -1,9 +1,8 @@
 import argparse
 import csv
 import json
-import shutil
 from uuid import uuid4
-from pathlib import Path, PurePosixPath, PureWindowsPath
+from pathlib import Path
 
 import cv2
 
@@ -259,11 +258,6 @@ def save_condition_metadata(
             sample_id: sample_id
             for sample_id in selection["selected_ids"]
         },
-        "data_root": ".",
-        "manifest": "manifest.csv",
-        "ground_truth": "ground_truth.jsonl",
-        "path_policy": "relative_posix_from_condition_directory",
-        "annotation_policy": "condition_gt_xyxy_source_class_ids_1_to_6",
         "input_policy": {
             "reference": "unchanged",
             "test": condition,
@@ -289,22 +283,6 @@ def save_condition_metadata(
             indent=4,
             allow_nan=False
         )
-def _relative_path(value: str) -> Path:
-    """Ortak manifest sözleşmesindeki göreli POSIX yollarını doğrular."""
-    if (not value or "\\" in value or ":" in value
-            or PureWindowsPath(value).anchor
-            or any(part in ("", ".", "..") for part in value.split("/"))):
-        raise ValueError(f"Göreli POSIX yolu bekleniyor: {value!r}")
-    return Path(*PurePosixPath(value).parts)
-
-
-def _source_path(root: Path, value: str) -> Path:
-    path = (root / _relative_path(value)).resolve()
-    if not path.is_relative_to(root) or not path.is_file():
-        raise ValueError(f"Kaynak dosya bulunamadı veya veri kökü dışında: {value}")
-    return path
-
-
 def prepare_condition(
     condition: str,
     manifest: list[dict],
@@ -334,12 +312,10 @@ def prepare_condition(
         row = manifest_by_id[sample_id]
         gt_record = ground_truth[sample_id]
 
-        source_path = _source_path(data_root, row["test_path"])
-        reference_source = _source_path(data_root, row["reference_path"])
-        _source_path(data_root, row["annotation_path"])
+        source_path = data_root / row["test_path"]
 
         output_path = (
-            condition_dir / "images" / _relative_path(f"{sample_id}.png")
+            condition_dir / "images" / f"{sample_id}.png"
         )
 
         boxes = transform_and_save_image(
@@ -352,20 +328,15 @@ def prepare_condition(
 
         new_row = dict(row)
 
-        reference_path = condition_dir / "reference" / _relative_path(row["reference_path"])
-        reference_path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(reference_source, reference_path)
+        new_row["test_path"] = output_path.as_posix()
 
-        annotation_path = condition_dir / "annotations" / _relative_path(f"{sample_id}.txt")
-        annotation_path.parent.mkdir(parents=True, exist_ok=True)
-        annotation_path.write_text("".join(
-            " ".join(str(value) for value in (*box["bbox"], box["class_id"] + 1)) + "\n"
-            for box in boxes
-        ), encoding="utf-8", newline="\n")
+        new_row["reference_path"] = (
+            data_root / row["reference_path"]
+        ).as_posix()
 
-        new_row["test_path"] = output_path.relative_to(condition_dir).as_posix()
-        new_row["reference_path"] = reference_path.relative_to(condition_dir).as_posix()
-        new_row["annotation_path"] = annotation_path.relative_to(condition_dir).as_posix()
+        new_row["annotation_path"] = (
+            data_root / row["annotation_path"]
+        ).as_posix()
 
         transformed_manifest.append(new_row)
 

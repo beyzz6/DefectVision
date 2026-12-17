@@ -32,33 +32,37 @@ gözlem/karar kaydına bağlantı bulunması gerekir. Eski CSV'deki `true` değe
 tek başına nihai kararın yeniden açıldığı anlamına gelmez. Kapanışın teslimi,
 özgün notları veya AI destekli ön inceleme niteliğini değiştirmemelidir.
 
-## Dayanıklılık paketinin veri kökü
+## Diğer sahiplerden beklenen düzeltmeler
 
-Her koşul dizini bağımsız ve taşınabilir bir veri köküdür:
-`--data-root <run>/<condition>`. Manifestin üç dosya alanı da bu kökten
-göreli POSIX yollarıdır. Referans görüntüleri baytları değiştirilmeden kopyalanır;
-incelenen görüntüye koşul uygulanır. Koşul anotasyonları, o koşulun GT kutularıyla
-aynı koordinatlarda, kaynak DeepPCB sınıf numaralarıyla (1–6) yazılır.
-JSONL GT ve tahminlerde sınıflar 0–5 olarak kalır. Ana veri seti değiştirilmez.
-`condition.json` kökü `.` olarak kaydeder. Paket taşınırken dizinin tamamı
-taşınmalı; çıkarım ve evaluator aynı koşul manifestinin baytlarını kullanmalıdır.
-Klasik adaptör GT/anotasyonları çıkarım girdisi olarak kullanmaz.
+Bu not, kişisel PRD 01 §1 ve ortak PRD'deki sahiplik tablosunu izler.
+Işıl `src/data`, `src/evaluation` ve bunların doğrulamasını sahiplenir.
+Başkalarının adaptörleri, arayüzü ve deney koşucuları bu değişiklik kapsamında
+onlar adına düzeltilmez. Aşağıdaki bulgular sahiplerine iletilmelidir:
 
-## Arayüz ve testler
+- **Elif — dayanıklılık manifesti:** `src/robustness/run.py`, `reference_path`,
+  `test_path`, `annotation_path` alanlarını mutlak yollarla yazıyor. Ortak
+  sözleşmede yollar tek bir data-root'a göre göreli POSIX olmalı. Elif taşınabilir
+  paket düzenini belirleyip kendi koşucusunu günceller; Işıl teslim edilen manifest,
+  GT ve hash tutarlılığını evaluator tarafında denetler. Aynı manifest baytları
+  çıkarım ve değerlendirmede korunmalı; kaynak veri ve GT değiştirilmemeli.
+- **Elif — arayüz:** `app/main.py` içindeki `method="classical"` filtresi,
+  gerçek yöntem adları K1/K2/K3 olan kayıtları dışlıyor. Yüklerken gerçek yöntem
+  adı, çizerken classical kategorisi kullanılmalı. Tahmin sözleşmesi değiştirilmez.
+- **Repo koordinasyonu/Beyza, Elif ve Nisanur — pytest:**
+  `tests/classical/test_run.py` ve `tests/robustness/test_run.py` varsayılan
+  import modunda çakışıyor. Geçici komut `python -m pytest -q
+  --import-mode=importlib`; kalıcı ortak yapılandırma veya dosya adı değişikliği
+  ilgili sahiplerce yapılmalı. Bu PR ortak pytest yapılandırmasını değiştirmez.
 
-Klasik kayıt yükleyicisi K1/K2/K3 adlarını korur; `classical` yalnız çizim
-kategorisidir. Eski MOCK kayıtlarındaki `classical` kabul edilir. Aynı dosyada
-birden fazla klasik yöntem varsa sessizce birleştirmek yerine hata verilir;
-her yöntem için ayrı koşunun tahmin dosyası seçilmelidir.
-
-Kök `pytest.ini`, `--import-mode=importlib` seçeneğini kalıcı uygular.
-Standart komut: `python -m pytest -q`. YOLO testleri için ilgili ek
-bağımlılıklar da kurulu olmalıdır.
+Bu PR yalnız veri teslimi, mevcut onay kararı ve bağımlılık kaydını içerir;
+`app`, `src/robustness`, diğer kişilerin testleri ve kök pytest ayarlarına
+uygulama değişikliği içermez.
 
 ## Bekleyen ortak CPU ölçümü kararı
 
-Beyza'nın i5-12500H/16 GB cihazı ortak CPU için adaydır. İki tarafın da aynı
-cihazda çalışabildiği ekipçe doğrulandıktan sonra cihaz ve thread ayarı kayda
-geçirilir. PRD: aynı sabit 30 test ID'si, batch=1, 5 warm-up, en az 3 tekrar;
-okuma ve model yükleme hariç ön işleme + çıkarım + son işleme dahil. Pilot batch
-süreleri bu ölçümün yerine kullanılmaz. Nihai config/model beklenmektedir.
+Beyza'nın i5-12500H/16 GB cihazı ortak CPU için adaydır. Beyza ve Nisanur
+aynı cihazda çalışabildiklerini doğrulayıp cihaz/thread ayarını ortak karara
+bağlamalıdır. Işıl ortak veri/ID ve sonuç kayıtlarının tutarlılığını denetler.
+PRD: aynı sabit 30 test ID'si, batch=1, 5 warm-up, en az 3 tekrar; okuma ve
+model yükleme hariç ön işleme + çıkarım + son işleme dahil. Pilot batch süreleri
+bu ölçümün yerine kullanılmaz. Nihai config/model beklenmektedir.
