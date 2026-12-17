@@ -16,6 +16,7 @@ from app.data_loader import (
     load_jsonl,
     load_image,
     load_predictions,
+    load_classical_predictions,
     index_by_sample_id,
     get_sample_ids,
 )
@@ -117,6 +118,27 @@ class TestDataLoader(unittest.TestCase):
         )
 
         self.assertEqual(list(result), ["pcb_002"])
+
+    def test_classical_method_names_are_preserved(self):
+        path = self.root / "predictions.jsonl"
+        for method in ("K1", "K2", "K3", "classical"):
+            with self.subTest(method=method):
+                record = {"sample_id": "pcb_001", "method": method,
+                          "condition": "shift3", "boxes": [], "is_mock": True}
+                unrelated = dict(record, method="yolo")
+                other_condition = dict(record, condition="clean")
+                path.write_text("\n".join(json.dumps(row) for row in
+                                         (record, unrelated, other_condition)), encoding="utf-8")
+                self.assertEqual(load_classical_predictions(path, "shift3"),
+                                 {"pcb_001": record})
+
+    def test_classical_runs_cannot_be_silently_mixed(self):
+        path = self.root / "mixed.jsonl"
+        path.write_text("\n".join(json.dumps({
+            "sample_id": method, "method": method, "condition": "clean", "boxes": []
+        }) for method in ("K1", "K2")), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "tek bir"):
+            load_classical_predictions(path, "clean")
 
     def test_sample_selection(self):
         manifest = {

@@ -18,6 +18,7 @@ from app.data_loader import (
     load_manifest,
     load_ground_truth,
     load_predictions,
+    load_classical_predictions,
     load_summary,
     load_stage_index,
     load_run_metadata,
@@ -726,10 +727,9 @@ def main():
     )
 
     classical = read_optional(
-        load_predictions,
+        load_classical_predictions,
         classical_path,
         {},
-        method="classical",
         condition=condition,
     )
 

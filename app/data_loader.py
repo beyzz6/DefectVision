@@ -130,6 +130,19 @@ def load_predictions(file_path, method, condition):
     return index_by_sample_id(selected)
 
 
+def load_classical_predictions(file_path, condition):
+    """Tek bir klasik koşuyu gerçek yöntem adını koruyarak okur."""
+    records = [
+        record for record in load_jsonl(file_path)
+        if record.get("method") in {"K1", "K2", "K3", "classical"}
+        and record.get("condition") == condition
+    ]
+    methods = {record["method"] for record in records}
+    if len(methods) > 1:
+        raise ValueError("Klasik tahmin dosyası tek bir yöntemin koşusunu içermelidir.")
+    return index_by_sample_id(records)
+
+
 def load_summary(file_path):
     """Performans değerlendirme sonuçlarını okur."""
     return load_csv(file_path)

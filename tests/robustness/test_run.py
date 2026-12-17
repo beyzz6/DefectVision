@@ -1,9 +1,13 @@
 import unittest
 import tempfile
+import hashlib
+import json
+import shutil
 from pathlib import Path
 
 import cv2
 import numpy as np
+from src.classical.run import run_batch
 
 from src.robustness.run import (
     load_config,
@@ -150,6 +154,7 @@ class TestRobustnessRun(unittest.TestCase):
     def test_end_to_end(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            sample_id = "group_001/sample_001"
 
             image = np.full(
                 (640, 640),
@@ -171,7 +176,7 @@ class TestRobustnessRun(unittest.TestCase):
             )
 
             manifest = [{
-                "sample_id": "sample_001",
+                "sample_id": sample_id,
                 "group_id": "group_001",
                 "reference_path": "reference.png",
                 "test_path": "test.png",
@@ -183,7 +188,7 @@ class TestRobustnessRun(unittest.TestCase):
 
             ground_truth = [{
                 "schema_version": "1.0",
-                "sample_id": "sample_001",
+                "sample_id": sample_id,
                 "split": "test",
                 "width": 640,
                 "height": 640,
@@ -207,6 +212,21 @@ class TestRobustnessRun(unittest.TestCase):
                 output_root=root / "outputs"
             )
 
+            reference_bytes = (root / "reference.png").read_bytes()
+            np.testing.assert_array_equal(
+                cv2.imread(str(root / "test.png"), cv2.IMREAD_UNCHANGED), image
+            )
+            np.testing.assert_array_equal(
+                cv2.imread(str(root / "reference.png"), cv2.IMREAD_UNCHANGED), image
+            )
+            # Paket yeni konumda ve kaynak veri olmadan da çalışmalıdır.
+            moved_dir = root / "moved" / run_dir.name
+            shutil.copytree(run_dir, moved_dir)
+            shutil.rmtree(run_dir)
+            for name in ("reference.png", "test.png", "annotation.txt"):
+                (root / name).unlink()
+            run_dir = moved_dir
+
             expected = {
                 "clean_subset": ([100, 100, 120, 120], 200),
                 "shift3": ([103, 103, 123, 123], 200),
@@ -216,6 +236,30 @@ class TestRobustnessRun(unittest.TestCase):
             for condition, (bbox, pixel) in expected.items():
 
                 condition_dir = run_dir / condition
+
+                manifest_file = condition_dir / "manifest.csv"
+                rows = load_manifest(manifest_file)
+                for key in ("reference_path", "test_path", "annotation_path"):
+                    self.assertFalse(Path(rows[0][key]).is_absolute())
+                    self.assertNotIn("\\", rows[0][key])
+                    self.assertTrue((condition_dir / rows[0][key]).is_file())
+                self.assertEqual((condition_dir / rows[0]["reference_path"]).read_bytes(),
+                                 reference_bytes)
+                self.assertEqual((condition_dir / rows[0]["annotation_path"]).read_text().strip(),
+                                 " ".join(map(str, [*bbox, 1])))
+                metadata = json.loads((condition_dir / "condition.json").read_text())
+                self.assertEqual(metadata["data_root"], ".")
+
+                output = run_batch(
+                    manifest=manifest_file, config="configs/classic.json",
+                    data_root=condition_dir, split="test", experiment_id=condition,
+                    condition=condition, is_mock=True, output_dir=root / "batch",
+                )
+                batch_meta = json.loads((output / "run_meta.json").read_text())
+                self.assertTrue(batch_meta["complete"])
+                self.assertEqual(batch_meta["n_errors"], 0)
+                self.assertEqual(batch_meta["manifest_sha256"],
+                                 hashlib.sha256(manifest_file.read_bytes()).hexdigest())
 
                 self.assertTrue(
                     (condition_dir / "manifest.csv").exists()
@@ -230,16 +274,16 @@ class TestRobustnessRun(unittest.TestCase):
                 )
 
                 self.assertEqual(
-                    gt["sample_001"]["boxes"][0]["bbox"],
+                    gt[sample_id]["boxes"][0]["bbox"],
                     bbox
                 )
 
                 self.assertTrue(
-                    gt["sample_001"]["is_mock"]
+                    gt[sample_id]["is_mock"]
                 )
 
                 result_image = cv2.imread(
-                    str(condition_dir / "images" / "sample_001.png"),
+                    str(condition_dir / "images" / f"{sample_id}.png"),
                     cv2.IMREAD_UNCHANGED
                 )
 
@@ -261,19 +305,7 @@ class TestRobustnessRun(unittest.TestCase):
                         0
                     )
 
-            original = cv2.imread(
-                str(root / "test.png"),
-                cv2.IMREAD_UNCHANGED
-            )
 
-            np.testing.assert_array_equal(original, image)
-
-            reference = cv2.imread(
-                str(root / "reference.png"),
-                cv2.IMREAD_UNCHANGED
-            )
-
-            np.testing.assert_array_equal(reference, image)
 
 
 if __name__ == "__main__":
