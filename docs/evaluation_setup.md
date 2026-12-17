@@ -135,3 +135,40 @@ evaluator'ın `model_sha256` alanı bu nedenle `null` kalır. Gerçek test için
 mevcut evaluator'ın `--model` ve dondurulmuş config/model hash kontrolleri
 aynen geçerlidir; validation akışı bu kapıyı açmaz. `detect only` zamanları
 ortak CPU benchmark sonucu olarak gösterilmez.
+
+## Dokuz gerçek K1 validation adayının doğrulanması
+
+`src.evaluation.k1_validation`, Beyza'nın dokuz koşuluk ZIP teslimini mevcut
+ortak evaluator ile değerlendirir. Kişisel PRD 01 §3.D ve
+`docs/validation_decision.md` protokolünü uygular; klasik algoritma/config
+dosyalarını, YOLO, arayüz veya dayanıklılık modüllerini değiştirmez.
+
+Girdiler: özgün ZIP, onaylı manifest/GT ve bunların teslim SHA256 değerleri.
+ZIP, `summary.csv`, `SHA256SUMS.txt` ve her deney için `predictions.jsonl`,
+`errors.jsonl`, `run_meta.json`, `config.json` içerir. Bütün payload hash'leri,
+dokuz kombinasyon ve diğer ayarların sabitliği kontrol edilir. Çözülmüş her
+config, `configs/classic.json` referansıyla threshold/min_area dışında aynı
+olmalıdır. Referans ileride değişirse özgün sürümü `--reference-config` ile verin.
+
+Örnek yolları kendi indirme/teslim konumlarınıza uyarlayın:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.evaluation.k1_validation --archive artifacts/classic/incoming/beyza_K1_validation_9runs_v1.zip --manifest artifacts/data/yolo_train_val/manifest.csv --ground-truth artifacts/data/yolo_train_val/ground_truth.jsonl --manifest-sha256 0a8a79621c4dbf230ea5bde29a07348bc679bb3c9df5a014a7cf2de8137c8e80 --ground-truth-sha256 df7ba5e7cd8f44fcd19bbfe65733def061f5759ecdfe3680c20f9e21447129fe --output-root artifacts/evaluation/k1-validation-v1
+```
+
+Çıktı dizini yeni olmalıdır. `incoming/` arşivin baytları korunan dosyalarını,
+`inputs/` kullanılan manifest/GT kopyalarını içerir; kaynak dosyalar korunur.
+`archive_receipt.json` kaynak ve referans config hash'lerini,
+`preflight.json` ID/metadata kontrolünü, `evaluation_run.json` koşu durumunu,
+`evaluations/` aday başına iki IoU eşiğinin sonuçlarını kaydeder.
+`candidate_metrics.csv` bütün adayları içerir. Per-image/per-class toplamları
+summary ile; tahmin adetleri ve batch süreleri kaynak teknik CSV ile doğrulanır.
+
+Dokuz adayın tamamı aynı 200 val görüntüsünde hatasız tamamlanmadan
+`decision.json` üretilmez. Sıralama yalnız IoU ≥0.50 sonucuna göre:
+kesin `Fraction` mikro F1, kesin recall, düşük FP, sabit aday sırası.
+Yuvarlanmış CSV oranları sıralama girdisi değildir. Ek IoU >0.33 seçimi etkilemez.
+Bu kayıt protokolün en iyi adayını Beyza'ya bildirir; onun config dosyasını
+değiştirmez ve parametreleri onun adına dondurmaz. Sonraki K2,
+K3-Opening/K3-Closing çıkarımları Beyza'nın kapsamındadır. Test değerlendirilmez;
+batch süreleri ortak CPU benchmark olarak sunulmaz.
