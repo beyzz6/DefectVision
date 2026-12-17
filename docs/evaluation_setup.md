@@ -77,3 +77,98 @@ dizinlerinin üzerine yazılmaz.
 `mean_ms` ve `median_ms`, batch’in `timing_scope` alanıyla birlikte okunur.
 Klasik pilotta bunlar batch detect süreleridir. CPU benchmark için PRD §7’deki
 ayrı ısınma, tekrar ve ölçüm protokolü uygulanır.
+
+## YOLO validation teslimi — Işıl'ın ortak değerlendirmesi
+
+Bu akış Nisanur'un kaydettiği tahminleri okur; eğitim, çıkarım ve confidence
+seçimi yapmaz. `src/yolo`, klasik adaptör, arayüz ve dayanıklılık koşucusunu
+değiştirmez. PyTorch, Ultralytics, görüntü dosyaları veya ağırlık dosyası gerekmez.
+Ortak sınıftan bağımsız TP/FP/FN ve F1, Nisanur'un sınıflı mAP sonuçlarından
+ayrı tutulur. Test ve dayanıklılık görevleri bu toplu validation akışında reddedilir.
+
+[Örnek YOLO görev listesi](../configs/yolo_validation_tasks.example.json),
+PRD'deki 0.15/0.25/0.35/0.50 adaylarının her biri için bağımsız bir teslim dizini
+tanımlar. Her dizinde Nisanur'un adaptörünün ürettiği şu dört dosya bulunmalı:
+
+- `predictions.jsonl`
+- `errors.jsonl` (hata yoksa boş dosya)
+- `run_meta.json`
+- `method_config.json` (o koşunun çözülmüş inference ayarları)
+
+`method_config.json`, confidence değeri başlangıçta `null` olan kaynak
+`configs/yolo.json` ile karıştırılmamalı. Başka konumdaysa göreve `method_config`+yolu yazılabilir. Görevin `method` değeri `yolo`, `split` değeri `val`,
+`condition` değeri `clean` olmalıdır. Klasik görev listeleri aynı biçimde çalışır.
+
+Gerçek YOLO tesliminde `expected_manifest_sha256`,
+`expected_ground_truth_sha256`, `expected_images` ve `expected_model_sha256`
+kilitleri gerekir. Manifest/GT dosyaları bu kilitlerle ve batch metadata'sıyla
+karşılaştırılır. Model hash'i Nisanur'un doğruladığı checkpoint kaydından alınır;
+adaylar için ortak değer görev listesinin kökünde tanımlanabilir. Örnekte
+`expected_model_sha256: null` bilinçli olarak değerlendirmeyi engeller; gerçek
+hash gelmeden sahte bir değer girilmez.
+
+Örnekteki manifest/GT hash'leri daha önce kabul edilen **800 train / 200 val**
+teslimine aittir; `expected_images: 200` yalnız val kapsamıdır. Kendi tesliminiz
+ana 1.500 örneklik manifest/GT ise her iki kilidi de o dosyaların gerçek hash'iyle
+değiştirin; kaynak ve alt küme hash'leri birbirinin yerine kullanılamaz.
+
+Ön kontrol gerçek YOLO11n yöntem ayarını, model kimliğini, NMS IoU/max_det,
+aday confidence değerini, kutu sınıflarını/skorlarını ve tahminlerin kaydedilen
+confidence altında olmadığını kontrol eder. Geçerli `boxes: []` başarıdır;
+eksik kayıt, hata, uyuşmayan hash/scope/config ilgili görevi engeller.
+Bir adayın engellenmesi diğer geçerli adayın değerlendirmesini engellemez.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m src.evaluation.run_batch --tasks configs/yolo_validation_tasks.example.json --check-only --report artifacts/evaluation/yolo-val-check-v1.json
+.\.venv\Scripts\python.exe -B -m src.evaluation.run_batch --tasks configs/yolo_validation_tasks.example.json --report artifacts/evaluation/yolo-val-run-v1.json
+```
+
+Ön kontrol `ready` olunca ikinci komut her aday için mevcut ortak evaluator ile
+ayrı summary/per-image/per-class recall üretir. Otomatik kazanan seçilmez;
+Nisanur aday sonuçlarına göre confidence ayarını kesinleştirir. Girdi dosyaları
+değiştirilmez, eski sonuç ve raporların üzerine yazılmaz.
+
+`expected_model_sha256` ile `reported_model_sha256` yalnız teslimin model
+kimliği tutarlılığını denetler. `model_verification=batch_metadata_only`,
+ağırlık baytlarının bu akışta bağımsız doğrulanmadığını açıkça belirtir;
+evaluator'ın `model_sha256` alanı bu nedenle `null` kalır. Gerçek test için
+mevcut evaluator'ın `--model` ve dondurulmuş config/model hash kontrolleri
+aynen geçerlidir; validation akışı bu kapıyı açmaz. `detect only` zamanları
+ortak CPU benchmark sonucu olarak gösterilmez.
+
+## Dokuz gerçek K1 validation adayının doğrulanması
+
+`src.evaluation.k1_validation`, Beyza'nın dokuz koşuluk ZIP teslimini mevcut
+ortak evaluator ile değerlendirir. Kişisel PRD 01 §3.D ve
+`docs/validation_decision.md` protokolünü uygular; klasik algoritma/config
+dosyalarını, YOLO, arayüz veya dayanıklılık modüllerini değiştirmez.
+
+Girdiler: özgün ZIP, onaylı manifest/GT ve bunların teslim SHA256 değerleri.
+ZIP, `summary.csv`, `SHA256SUMS.txt` ve her deney için `predictions.jsonl`,
+`errors.jsonl`, `run_meta.json`, `config.json` içerir. Bütün payload hash'leri,
+dokuz kombinasyon ve diğer ayarların sabitliği kontrol edilir. Çözülmüş her
+config, `configs/classic.json` referansıyla threshold/min_area dışında aynı
+olmalıdır. Referans ileride değişirse özgün sürümü `--reference-config` ile verin.
+
+Örnek yolları kendi indirme/teslim konumlarınıza uyarlayın:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.evaluation.k1_validation --archive artifacts/classic/incoming/beyza_K1_validation_9runs_v1.zip --manifest artifacts/data/yolo_train_val/manifest.csv --ground-truth artifacts/data/yolo_train_val/ground_truth.jsonl --manifest-sha256 0a8a79621c4dbf230ea5bde29a07348bc679bb3c9df5a014a7cf2de8137c8e80 --ground-truth-sha256 df7ba5e7cd8f44fcd19bbfe65733def061f5759ecdfe3680c20f9e21447129fe --output-root artifacts/evaluation/k1-validation-v1
+```
+
+Çıktı dizini yeni olmalıdır. `incoming/` arşivin baytları korunan dosyalarını,
+`inputs/` kullanılan manifest/GT kopyalarını içerir; kaynak dosyalar korunur.
+`archive_receipt.json` kaynak ve referans config hash'lerini,
+`preflight.json` ID/metadata kontrolünü, `evaluation_run.json` koşu durumunu,
+`evaluations/` aday başına iki IoU eşiğinin sonuçlarını kaydeder.
+`candidate_metrics.csv` bütün adayları içerir. Per-image/per-class toplamları
+summary ile; tahmin adetleri ve batch süreleri kaynak teknik CSV ile doğrulanır.
+
+Dokuz adayın tamamı aynı 200 val görüntüsünde hatasız tamamlanmadan
+`decision.json` üretilmez. Sıralama yalnız IoU ≥0.50 sonucuna göre:
+kesin `Fraction` mikro F1, kesin recall, düşük FP, sabit aday sırası.
+Yuvarlanmış CSV oranları sıralama girdisi değildir. Ek IoU >0.33 seçimi etkilemez.
+Bu kayıt protokolün en iyi adayını Beyza'ya bildirir; onun config dosyasını
+değiştirmez ve parametreleri onun adına dondurmaz. Sonraki K2,
+K3-Opening/K3-Closing çıkarımları Beyza'nın kapsamındadır. Test değerlendirilmez;
+batch süreleri ortak CPU benchmark olarak sunulmaz.
