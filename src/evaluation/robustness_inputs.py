@@ -35,8 +35,8 @@ def member_index(bundle):
         relative_name(name.rstrip("/"))
         if (entry.external_attr >> 16) & 0o170000 == 0o120000:
             raise ValueError("Archive symlinks are not valid robustness inputs")
-        if "\\" in entry.filename:
-            backslashes.append(entry.filename)
+        if "\\" in entry.orig_filename:
+            backslashes.append(entry.orig_filename)
         if entry.is_dir():
             continue
         if name in index:
