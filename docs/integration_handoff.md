@@ -1,5 +1,14 @@
 # Ortak veri ve entegrasyon teslimi
 
+**18 Aralık güncel durum:** Tam test verisi/metadata ve 30 CPU ID'si teslim
+edildi; PR #20, #22 ve #23 develop'a birleşti. Aşağıdaki eski bulgular ilk
+devirdeki anlık durumdur. Elif göreli yollar ve arayüz filtresini kendi
+tarafında düzeltti; pytest ad çakışması için Beyza'nın düzeltmesi koordine
+edildi. Son sayısal durum ve açık bağımlılıklar
+`reports/results/data_evaluation/work_status_2026-12-18.json` ve
+`docs/final_evaluation_handoff.md` dosyalarındadır. Klasik üç temiz test ve
+CPU ham kayıt kontrolleri tamamlandı; YOLO ve dayanıklılık son çıktıları bekleniyor.
+
 ## Validation verisi
 
 Beyza ham `PCBData` kaynağını doğruladı; görüntü ZIP'ini tekrar iletmek gerekmiyor.

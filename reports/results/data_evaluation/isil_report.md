@@ -1,0 +1,185 @@
+# Veri yönetimi ve ortak başarı değerlendirmesi
+
+Zeynep Işıl Pelit · 18 Aralık 2026 · Kişisel PRD 01 §3 ve §6.
+Bu bölüm doğrulanmış veri, validation ve klasik temiz test sonuçlarını içerir.
+Klasik CPU kayıtları da kontrol edildi. YOLO test/CPU ve dayanıklılık
+sonuçları henüz mevcut değildir; iki yöntemin nihai karşılaştırması açıktır.
+
+## Veri kaynağı ve ayrım
+
+DeepPCB kaynağı `08e98c4db5922613fb97176eb3d6497d48260cb1` commit'ine
+sabitlendi. Kaynak arşiv SHA256'sı
+`e2380725de34ad8e897a51d83a6ced863c95f1c0d2ed25ac9e810903840c9cd4`.
+1.500 referans–kusurlu görüntü çifti ve etiket dosyaları kaynak arşivle
+eşleştirildi. Görüntüler 640×640; sınıf, kutu sınırı, pozitif alan,
+okunabilirlik ve benzersiz ID denetimleri geçti.
+
+Resmî 500 test kaydı özgün sırada korundu. Geliştirme kümesi klasör grupları
+train/val arasında ayrılarak 800/200 bölündü; iki bölümün grup ortaklığı yok.
+
+| Bölüm | Görüntü çifti | GT kutusu |
+| --- | ---: | ---: |
+| Train | 800 | 5688 |
+| Validation | 200 | 1185 |
+| Test | 500 | 3140 |
+| Toplam | 1500 | 10013 |
+
+| Sınıf ID / adı | Train | Val | Test |
+| --- | ---: | ---: | ---: |
+| 0 / open | 1059 | 224 | 659 |
+| 1 / short | 852 | 176 | 478 |
+| 2 / mousebite | 1157 | 222 | 586 |
+| 3 / spur | 963 | 179 | 483 |
+| 4 / copper | 841 | 169 | 464 |
+| 5 / pin-hole | 816 | 215 | 470 |
+
+Kaynak sınıfları 1–6'dan ortak sözleşmedeki 0–5'e eşlendi. Kutular piksel
+kenarı tabanlı yarı açık `[x1,y1,x2,y2]` olarak ele alındı; alan hesabına +1
+eklenmedi. YOLO export normalize merkez/eni/boyu kullanır. Piksele geri
+dönüş hatası ≤0,01 px koşulunu sağladı. Tam export'ta 1.500 görüntü–etiket
+eşleşmesi doğrulandı; Nisanur'un paket kabul denetimi hata bildirmedi.
+
+12 geliştirme çiftindeki ortak görsel inceleme tamamlandı. İşaretlenen
+`00041172`, `13000046`, `20085197` örnekleri kaynak görüntü ve GT
+değiştirilmeden, iletken kenarı farklılıkları veri sınırlılığı olarak kaydedilerek
+kapatıldı. Bu karar bütün etiketlerin hatasız olduğunu kanıtlamaz.
+
+## Ölçüm yöntemi
+
+Ortak karşılaştırma sınıftan bağımsız kutu tespitini ölçer. IoU, iki kutunun
+kesişim alanının birleşim alanına oranıdır. Eşiği geçen aday çiftler azalan
+IoU, sonra GT indeksi, sonra tahmin indeksiyle sıralanır. Greedy eşleştirme
+bir GT'yi ve bir tahmini en fazla bir kez kullanır. Eşleşen çift TP,
+eşleşmeyen tahmin FP, eşleşmeyen GT FN sayılır.
+
+Ana eşik **IoU ≥0,50**, ek eşik **IoU >0,33**. Mikro ölçütler önce bütün
+görüntülerin sayaçları toplanarak hesaplanır:
+
+- Precision = TP / (TP + FP).
+- Recall = TP / (TP + FN).
+- F1 = 2TP / (2TP + FP + FN).
+- Sınıf bazlı recall, eşleşen GT'nin sınıfına göre hesaplanır.
+
+Sıfır paydada oran 0; eşleşme yoksa ortalama eşleşmiş IoU boş kaydedilir.
+Başarılı `boxes: []` geçerlidir. Eksik/başarısız kayıt ölçüm dışında kalır ve
+koşu `incomplete` olur; tam sonuç gibi karşılaştırılmaz. Sınıflı mAP ayrı
+YOLO ölçütüdür; bu evaluator'ın F1 değeriyle aynı ölçüt değildir.
+
+## Bağımsız doğrulanmış validation sonuçları
+
+Aşağıdaki bütün koşular aynı 200 val örneği ve 1.185 GT kutusundadır.
+Tablo ana IoU ≥0,50 eşiğinde sınıftan bağımsız mikro sonuçları gösterir.
+Yüzdeler yalnız gösterimde yuvarlandı; seçimde kesin TP/FP/FN oranları kullanıldı.
+
+| Yöntem / ayar | TP | FP | FN | Precision % | Recall % | F1 % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| K1, threshold 15 / min_area 10 | 33 | 12378 | 1152 | 0,2659 | 2,7848 | 0,4854 |
+| K2, aynı ortak ayarlar | 63 | 26931 | 1122 | 0,2334 | 5,3165 | 0,4471 |
+| K3-Opening, aynı ortak ayarlar | 9 | 3357 | 1176 | 0,2674 | 0,7595 | 0,3955 |
+| K3-Closing, aynı ortak ayarlar | 81 | 20010 | 1104 | 0,4032 | 6,8354 | 0,7614 |
+| YOLO11n, confidence 0,50 | 1073 | 92 | 112 | 92,1030 | 90,5485 | 91,3191 |
+
+K1'in dokuz adayı önceden belirlenmiş threshold 15/30/60 ve minimum alan
+2/5/10 ızgarasında karşılaştırıldı. Seçim sırası kesin F1, recall, düşük FP,
+sabit aday sırasıdır. K2 ve K3 ortak ayarlar korunarak değerlendirildi;
+Closing en yüksek klasik F1'i verdi ve Beyza tarafından donduruldu.
+YOLO'nun 0,15/0,25/0,35/0,50 adayları bağımsız değerlendirildi; Nisanur'un
+0,50 seçimi doğrulandı. Bunlar validation sonuçlarıdır; test başarısı değildir.
+
+Klasik skorun düşüklüğü sayaç/hash/ID tutarsızlığıyla açıklanmadı. Pilot
+incelemede fark maskelerinin iletken kenarlarına tepki verdiği, bazı
+tahminlerin GT'ye temas etse de gerekli IoU'yu sağlamadığı görüldü.
+K2 daha fazla TP ile birlikte daha fazla FP, Opening daha az tahmin ile
+daha fazla FN üretti. Bu gözlemler hataların tüm fiziksel nedenlerini kanıtlamaz.
+Parametreler test sonucuna göre değiştirilmeyecektir.
+
+## Dondurulmuş klasik yöntemlerin resmî test sonuçları
+
+Beyza'nın üç koşuluk test ZIP'i SHA256
+`fd76510de7c9d1b19f42f197ad05bf4b0b226a8b7820c2ce002d3b2a84213e0d`
+ile doğrulandı. Her yöntem aynı 500 resmî test ID'si ve 3.140 GT kutusunda
+ölçüldü. Toplam 1.500 tahmin satırı tam; hata yok. Üç config'in baytları
+validation'da dondurulan hash'lerle aynı. Metadata'daki temiz çalışma commit'i
+`a2bd96f` ve bu commit'in detector blob'u dondurma kaydıyla eşleşiyor.
+Çıkarım tekrar çalıştırılmadı; bağımsız kontrol kayıtlı tahminler üzerindedir.
+
+| Yöntem | TP | FP | FN | Precision % | Recall % | F1 % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| K1 | 89 | 55215 | 3051 | 0,1609 | 2,8344 | 0,3046 |
+| K2 | 129 | 103371 | 3011 | 0,1246 | 4,1083 | 0,2419 |
+| K3-Closing | 182 | 77247 | 2958 | 0,2351 | 5,7962 | 0,4518 |
+
+Tablo IoU ≥0,50 içindir. Ek IoU >0,33 F1 sonuçları sırasıyla %1,7384,
+%1,2978, %2,2490'dır. İki eşikte per-image ve GT sınıfı toplamları summary
+ile doğrulandı. Testten yeni seçim yapılmadı; K3-Closing kilidi korunuyor.
+
+Bağımsız seçili hata incelemesinde K3'ün `group90100/90100059` örneğindeki
+602 FP'nin 583'ü hiçbir GT kutusuyla pozitif alanlı kesişmiyor. Aynı örneğin
+fark görüntüsü iletken kenarlarını izliyor. `group90100/90100009` örneğinde
+TP=1, FP=218, FN=12; GT'ye temas eden bazı kutular gerekli IoU'yu sağlamıyor.
+Bu iki örneğin genel görünümü incelendi, sayısal tanılar ve görseller teslim
+paketine eklendi. Tüm FP'lerin etiketsiz gerçek kusur olduğu veya tüm hataların
+tek bir nedenden kaynaklandığı iddia edilmez. Beyza ile ortak son görsel
+yorum henüz beklenmektedir; kaynak GT ve yöntem ayarları değişmedi.
+
+## Klasik CPU ölçüm kayıtlarının kontrolü
+
+Ham ZIP SHA256:
+`031791aba5fd1096990cae35f7a7f717189eefc619a4ebac9136d2977b09b872`.
+Ortak 30 ID'nin sırası ve SHA256'sı; üç tekrar; yöntem başına 90,
+toplam 270 sonlu ve negatif olmayan ölçüm; config/manifest/kod kilitleri;
+metadata ortalama ve medyanları ham CSV'den yeniden doğrulandı.
+
+| Yöntem | Ölçüm sayısı | Ortalama ms | Medyan ms |
+| --- | ---: | ---: | ---: |
+| K1 | 90 | 5,260318 | 5,167900 |
+| K2 | 90 | 6,030631 | 5,992700 |
+| K3-Closing | 90 | 6,109630 | 5,700800 |
+
+Bildirilen ortam i5-12500H, 16 GB RAM, ASUS Recommended güç profili,
+Python 3.12.16, OpenCV 4.10.0, NumPy 1.26.4; 1 thread, batch=1,
+5 warm-up ve 3 tekrardır. Sabit commit'teki benchmark kodu görüntüleri ölçümden
+önce yükleyip warm-up sonrası bütün detect çağrısını zamanlıyor; aynı detector
+ön işleme ve son işlemleri içerir. Ölçüm Işıl'ın cihazında tekrar edilmedi.
+OS sürümü arşivde açıkça verilmemiştir; ortak YOLO karşılaştırması için
+tamamlanmalıdır. YOLO ölçümü henüz gelmediğinden hız üstünlüğü iddiası yoktur.
+
+## Sınırlılıklar ve tekrar üretilebilirlik
+
+- Resmî trainval/test listelerinde yedi klasör grubu ortaktır. Klasör adı
+  fiziksel kart kimliği olarak doğrulanmadığından kart düzeyinde bağımsızlık
+  iddiası kurulmaz. Bölümler arası aynı ID veya birebir görüntü kopyası
+  saptanmadı. Geliştirme içinde üç örneğin aynı referansı paylaşması denetimde kayıtlıdır.
+- Sabit arşivde trainval kutu sayısı makale karşılaştırmasından 641, test
+  kutu sayısı 519 fazladır. Kaynak etiketler değiştirilmedi; karşılaştırma
+  kaydı veri audit'inde korunmuştur.
+- Görsel inceleme 12 geliştirme çiftine dayanır; test başarısı çıkarımı değildir.
+- YOLO validation paketinde model kimliği metadata üzerinden doğrulandı;
+  ağırlık baytları bağımsız doğrulanmadı. Gerçek YOLO testinde ağırlık dosyası
+  ve dondurulmuş hash kontrolü zorunludur. Sınıflı mAP yeniden hesaplanmadı.
+- Dayanıklılık girdileri doğrulandı: aynı 50 resmî test örneğinde üç koşul,
+  koşul başına 300 GT. ROI uygunluğu nedeniyle 500 adayın 462'si seçilebilir,
+  38'i dışarıdadır. Bu seçim sınır kusurlarına genellemeyi sınırlar. 150 koşul
+  görüntüsü bağımsız 150 örnek değildir. Tahminler henüz ölçülmedi.
+- Pilot/validation detect süreleri ortak CPU benchmark yerine kullanılamaz.
+  İki yöntem aynı cihaz ve 30 test ID'sinde ayrıca ölçülecektir.
+
+Kod: `src/data`, `src/evaluation`; kritik doğrulamalar: `tests/data`,
+`tests/evaluation`. 18 Aralık kontrolünde Linux'ta **76 test ve 42 alt test**
+geçti. Buna Windows ZIP ad normalleştirme simülasyonu dahildir; native Windows
+tam-suite sonucu ayrıca ekip tarafından doğrulanacaktır.
+
+Kanıtlar: bu dizindeki `test_delivery_2026-12-18.json`,
+`k1_validation_2026-12-17.*`, `classical_followup_2026-12-18.*`,
+`yolo_validation_2026-12-17.*`, `robustness_inputs_2026-12-18.json`,
+`classical_clean_test_2026-12-18.*`, `classical_cpu_check_2026-12-18.*`.
+Komutlar ve paket bağlantıları: `docs/evaluation_setup.md`,
+`docs/test_data_delivery.md`. Nihai teslim kabulü:
+`docs/final_evaluation_handoff.md`.
+
+## Sonuçlar gelince tamamlanacak rapor parçaları
+
+YOLO'nun 500 test örneği sonuçları ve bağımsız ağırlık kontrolü, Beyza ile
+ortak son test hata yorumu, üç dayanıklılık koşulunun eşleştirilmiş sonuç
+kontrolü ve YOLO CPU ölçümünü içeren ortak hız tablosu beklemededir.
+Bu alanlara validation veya mock sonuçları aktarılmadı.

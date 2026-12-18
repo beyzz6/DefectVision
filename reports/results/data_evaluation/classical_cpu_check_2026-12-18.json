@@ -1,0 +1,98 @@
+{
+  "status": "passed",
+  "archive_sha256": "031791aba5fd1096990cae35f7a7f717189eefc619a4ebac9136d2977b09b872",
+  "drive_id": "1hr2rwSnO5St-YMwaJzEBoo8Z7LBwaT-I",
+  "ids_sha256": "14c11e2888e5b8c434c0b715c2dee3bb08ed73f5026a405d6a6d31341b356ef1",
+  "manifest_sha256": "594eacf92f2c60a4aedfbba9342122ee6dc0bf09b13870b94e7623cf46f6b0f0",
+  "prediction_code_sha": "a2bd96f56172e688a3b960b657224c5d6ef12cc9",
+  "total_measurements": 270,
+  "summaries": [
+    {
+      "method": "K1",
+      "operation": null,
+      "n_images": 30,
+      "measurements": 90,
+      "mean_ms": 5.260317775860636,
+      "median_ms": 5.167899973457679,
+      "min_ms": 2.3859000066295266,
+      "max_ms": 9.626799961552024,
+      "config_sha256": "f2a4bbb5e393131004313a661532c678e442227d94e76dc86a854569d72b2617"
+    },
+    {
+      "method": "K2",
+      "operation": null,
+      "n_images": 30,
+      "measurements": 90,
+      "mean_ms": 6.030631111288029,
+      "median_ms": 5.992699967464432,
+      "min_ms": 2.674599993042648,
+      "max_ms": 9.189100004732609,
+      "config_sha256": "92726206b5855b026153e872bbd055be5b8f95a90705d4ab53877fd6c479e1db"
+    },
+    {
+      "method": "K3",
+      "operation": "closing",
+      "n_images": 30,
+      "measurements": 90,
+      "mean_ms": 6.109630002821278,
+      "median_ms": 5.700800014892593,
+      "min_ms": 2.895299985539168,
+      "max_ms": 10.757400013972074,
+      "config_sha256": "c3fa24473d4664172a20239ec8f624e14c08df92af718f98c20898aee1003e8e"
+    }
+  ],
+  "environment": {
+    "cpu": "12th Gen Intel(R) Core(TM) i5-12500H",
+    "ram_bytes": 17179869184,
+    "power_scheme": "Power Scheme GUID: 4f773360-0a09-44bd-a954-c40e57e69bd1  (ASUS Recommended)",
+    "python": "3.12.16",
+    "opencv": "4.10.0",
+    "opencv_package": "4.10.0.84",
+    "numpy": "1.26.4",
+    "environment": {
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1"
+    },
+    "commit": "a2bd96f56172e688a3b960b657224c5d6ef12cc9",
+    "origin_develop": "fdc61b73eb7bc34f8256512ab6236b84862e1469",
+    "ids_sha256": "14c11e2888e5b8c434c0b715c2dee3bb08ed73f5026a405d6a6d31341b356ef1",
+    "manifest_sha256": "594eacf92f2c60a4aedfbba9342122ee6dc0bf09b13870b94e7623cf46f6b0f0",
+    "runs": [
+      {
+        "experiment_id": "clean-test-K1-benchmark-v1",
+        "pid": 29864,
+        "config_sha256": "f2a4bbb5e393131004313a661532c678e442227d94e76dc86a854569d72b2617"
+      },
+      {
+        "experiment_id": "clean-test-K2-benchmark-v1",
+        "pid": 26792,
+        "config_sha256": "92726206b5855b026153e872bbd055be5b8f95a90705d4ab53877fd6c479e1db"
+      },
+      {
+        "experiment_id": "clean-test-K3-closing-benchmark-v1",
+        "pid": 16252,
+        "config_sha256": "c3fa24473d4664172a20239ec8f624e14c08df92af718f98c20898aee1003e8e"
+      }
+    ]
+  },
+  "payload_sha256": {
+    "clean-test-K1-benchmark-v1/config.json": "f2a4bbb5e393131004313a661532c678e442227d94e76dc86a854569d72b2617",
+    "clean-test-K1-benchmark-v1/measurements.csv": "687b24ed8eadb94149bacae898ad9f44dbb643c0f1b81477d593871a4e81fa5b",
+    "clean-test-K1-benchmark-v1/run_meta.json": "b631e933a23f87260734dccc02c52e9d0b7fd73e2d630fb98d52f798b6a3d38b",
+    "clean-test-K2-benchmark-v1/config.json": "92726206b5855b026153e872bbd055be5b8f95a90705d4ab53877fd6c479e1db",
+    "clean-test-K2-benchmark-v1/measurements.csv": "3ebf23d9028a06e3b90f85fc03c773d69d29923061b40fb5ac2821e71158af1c",
+    "clean-test-K2-benchmark-v1/run_meta.json": "0a60c934b95f5cbefe69bd08f705bc949bd47b151ca439038d4874069e37f2c3",
+    "clean-test-K3-closing-benchmark-v1/config.json": "c3fa24473d4664172a20239ec8f624e14c08df92af718f98c20898aee1003e8e",
+    "clean-test-K3-closing-benchmark-v1/measurements.csv": "927837b75b8ea57021e24c506557e7fc5676178bde07a9cafe9ad48e5a366af0",
+    "clean-test-K3-closing-benchmark-v1/run_meta.json": "78c4fc18e4f02801a69eada8efcde4ca80d0925045635fdfaed50f02c1ee83cf",
+    "environment.json": "b181217441a65c4a628990aaf9fdbe928c759913aea44ea665491e889902698b"
+  },
+  "verification_scope": "Raw records and metadata checked; measurements not repeated independently. Pinned benchmark source places image loading before warm-up and times the complete detect call.",
+  "os_version_reported": false,
+  "warnings": [
+    "Explicit OS version is absent from the supplied environment file; record it for the shared YOLO comparison."
+  ],
+  "yolo_comparison_ready": false
+}
