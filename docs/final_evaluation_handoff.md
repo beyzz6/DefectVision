@@ -92,7 +92,10 @@ Elif'in yeni POSIX arşivi doğrulandı; SHA256
 paketleme uyarısı kapandı. Eski inceleme raporları tarihsel kayıt olarak
 korunur. İki yöntemin üçer tahmin koşusu artık kabul edildi; ayrıntılar
 `reports/results/data_evaluation/robustness_delivery_check_2026-12-18.json`.
-Beklenen çıktı Elif'in ROI sonrası evaluator sonuçlarıdır.
+Elif'in ROI sonrası evaluator sonuçları da alındı ve bağımsız doğrulandı.
+Kaynak/kırpılmış tahmin ilişkisi ve altı koşunun summary/per-image/per-class
+sonuçları eşleşti. Güncel kanıt:
+`reports/results/data_evaluation/robustness_result_check_2026-12-18.json`.
 
 ## Ortak CPU ölçümleri
 
@@ -119,8 +122,9 @@ Klasik temiz testin üç koşusu ve klasik CPU'nun 270 ham kaydı artık doğrul
 sonuçlar `reports/results/data_evaluation/isil_report.md` içine işlendi.
 Klasik hata inceleme ID'leri ve iki bağımsız görsel inceleme hazır; Beyza'nın
 ortak son yorumu bekleniyor. Yalnız dış teslimlere bağlı kısımlar açık:
-YOLO test/model kontrolü, dayanıklılık sonuçları, YOLO CPU ile ortak hız
-karşılaştırması ve bunların rapora eklenmesi. Bu liste proje bitti anlamına
+YOLO CPU ile ortak hız karşılaştırması ve ortak son hata yorumunun rapora
+eklenmesi. YOLO test/model kontrolü ve dayanıklılık sonuç doğrulaması
+tamamlandı. Bu liste proje bitti anlamına
 gelmez. Native Windows tam-suite cevabı ve CPU ortamının açık OS sürümü
 de takip edilir. Elif'in ZIP paketleme uyarısı yeni POSIX teslimiyle kapandı;
 Nisanur'un gerçek model baytlarının SHA256'sı da doğrulandı.

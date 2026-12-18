@@ -1,0 +1,179 @@
+{
+  "status": "complete",
+  "archive_sha256": "817eb2f030a04dbe3b69e5d8f39ecce3e8c5d6c02a99181b753eef7552c01057",
+  "payload_sha256": {
+    "predictions.jsonl": "651437d8d4d15285f8df3b6d2dbdb988b21659dcde0db6cf79c57250e9698b6d",
+    "errors.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "method_config.json": "28750d49eb94d2ebe7be7ce8b27b884f00548b1a80ebf543533f1c668d3d9180",
+    "run_meta.json": "e8f5d683dc8d6947bf5abdf62c397769ee426ef9c69458a5e21ede7a008601ba",
+    "experiment.json": "e74ef19b859828cc4003cc4c2a1809a738364e592ee2040e6f34adadaa7c337b",
+    "best.pt.sha256": "9ef5418844cd76f6666cafd314b6c303d68dfba7ee20ee82062e7ecba960a1da",
+    "common/summary.csv": "177ec9ef679280d8fe02b4a1b5c029ef2d60af422042cd374949da8bcc34a83e",
+    "common/run_meta.json": "04409a4562561828aa5b9cdfdb883501b835c1ada30ea05d33db3f7406d297a6",
+    "classified/run_meta.json": "8abfc2286d0c9e35574c249b5f2ef4630159dd34413dba03952bff7e130777f5"
+  },
+  "manifest_sha256": "594eacf92f2c60a4aedfbba9342122ee6dc0bf09b13870b94e7623cf46f6b0f0",
+  "ground_truth_sha256": "79efe83a6259b7108a3830121f8ca2b5ad0b83ec4cbfd75a4cda4401577a65b9",
+  "model_sha256": "7ebc5ac651821f48301a53a67fee6da1a65c49f11738dd593dd43fef8955242a",
+  "method_config_sha256": "28750d49eb94d2ebe7be7ce8b27b884f00548b1a80ebf543533f1c668d3d9180",
+  "summaries": [
+    {
+      "method": "yolo",
+      "condition": "clean",
+      "split": "test",
+      "iou_threshold": "0.5",
+      "n_images": "500",
+      "n_gt": "3140",
+      "n_pred": "3152",
+      "tp": "2953",
+      "fp": "199",
+      "fn": "187",
+      "precision": "0.9368654822335025",
+      "recall": "0.9404458598726114",
+      "f1": "0.938652256834075",
+      "mean_matched_iou": "0.8752295644819039",
+      "mean_ms": "47.3903466",
+      "median_ms": "47.16565",
+      "is_mock": "False",
+      "status": "complete"
+    },
+    {
+      "method": "yolo",
+      "condition": "clean",
+      "split": "test",
+      "iou_threshold": "0.33",
+      "n_images": "500",
+      "n_gt": "3140",
+      "n_pred": "3152",
+      "tp": "2967",
+      "fp": "185",
+      "fn": "173",
+      "precision": "0.9413071065989848",
+      "recall": "0.9449044585987261",
+      "f1": "0.9431023521932613",
+      "mean_matched_iou": "0.8731084801020454",
+      "mean_ms": "47.3903466",
+      "median_ms": "47.16565",
+      "is_mock": "False",
+      "status": "complete"
+    }
+  ],
+  "error_review_ids": [
+    {
+      "criterion": "fp",
+      "rank": 1,
+      "sample_id": "group12000/12000085",
+      "tp": "5",
+      "fp": "12",
+      "fn": "0",
+      "matched_ious": "[0.9402838699497696, 0.8967584487307843, 0.8424152899293168, 0.7936173166340126, 0.551066354670731]",
+      "elapsed_ms": "50.1187"
+    },
+    {
+      "criterion": "fp",
+      "rank": 2,
+      "sample_id": "group12000/12000187",
+      "tp": "6",
+      "fp": "11",
+      "fn": "0",
+      "matched_ious": "[0.9429110162441529, 0.8853440331070536, 0.870973754363354, 0.8599519980686053, 0.6920357908285201, 0.6443989485695517]",
+      "elapsed_ms": "58.516"
+    },
+    {
+      "criterion": "fp",
+      "rank": 3,
+      "sample_id": "group12000/12000593",
+      "tp": "4",
+      "fp": "10",
+      "fn": "1",
+      "matched_ious": "[0.9660476558477654, 0.9387620497285495, 0.9034097764368848, 0.9004356501256604]",
+      "elapsed_ms": "46.532"
+    },
+    {
+      "criterion": "fp",
+      "rank": 4,
+      "sample_id": "group12000/12000001",
+      "tp": "7",
+      "fp": "9",
+      "fn": "2",
+      "matched_ious": "[0.9693956263013851, 0.9685444091374474, 0.9430368635922844, 0.9383371445356183, 0.8923597015358007, 0.859088271240678, 0.7100982633382082]",
+      "elapsed_ms": "44.1438"
+    },
+    {
+      "criterion": "fp",
+      "rank": 5,
+      "sample_id": "group90100/90100042",
+      "tp": "4",
+      "fp": "9",
+      "fn": "1",
+      "matched_ious": "[0.970160213421131, 0.9657436452241868, 0.9047733735979827, 0.8547016051945399]",
+      "elapsed_ms": "50.0857"
+    },
+    {
+      "criterion": "fn",
+      "rank": 1,
+      "sample_id": "group44000/44000020",
+      "tp": "2",
+      "fp": "2",
+      "fn": "7",
+      "matched_ious": "[0.7265739447801053, 0.7083222480182]",
+      "elapsed_ms": "47.4455"
+    },
+    {
+      "criterion": "fn",
+      "rank": 2,
+      "sample_id": "group44000/44000017",
+      "tp": "2",
+      "fp": "0",
+      "fn": "4",
+      "matched_ious": "[0.8680409909189235, 0.8639493682469485]",
+      "elapsed_ms": "46.9137"
+    },
+    {
+      "criterion": "fn",
+      "rank": 3,
+      "sample_id": "group44000/44000031",
+      "tp": "5",
+      "fp": "2",
+      "fn": "4",
+      "matched_ious": "[0.8861632463932375, 0.8703742672980864, 0.8557508350813048, 0.8225360015360954, 0.7994657584702446]",
+      "elapsed_ms": "55.7043"
+    },
+    {
+      "criterion": "fn",
+      "rank": 4,
+      "sample_id": "group12100/12100003",
+      "tp": "4",
+      "fp": "2",
+      "fn": "3",
+      "matched_ious": "[0.9739179071979556, 0.9661101339854481, 0.9542655801350229, 0.8911297756158115]",
+      "elapsed_ms": "45.9439"
+    },
+    {
+      "criterion": "fn",
+      "rank": 5,
+      "sample_id": "group44000/44000032",
+      "tp": "4",
+      "fp": "2",
+      "fn": "3",
+      "matched_ious": "[0.8460713596111269, 0.8383807521060425, 0.82626654386517, 0.5671545932878446]",
+      "elapsed_ms": "50.3831"
+    }
+  ],
+  "reported_summary_reproduced": true,
+  "output_directory": "artifacts/evaluation/final-checks-817eb2f0/evaluations/yolo11n_test_001-isil-eval",
+  "source_classified_metrics": {
+    "overall": {
+      "map50": 0.9620150744395191,
+      "map50_95": 0.7537954815382114,
+      "precision": 0.9414215740183508,
+      "recall": 0.9214798854600094
+    },
+    "independently_recomputed": false
+  },
+  "source_batch_code_commit_reported": null,
+  "inference_performed": false,
+  "selection_changed": false,
+  "cpu_benchmark_verified": false,
+  "verified_develop_commit": "200a1de61dffcf15b27b77148a1840d93c197d76"
+}

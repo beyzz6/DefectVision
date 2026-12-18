@@ -1,9 +1,9 @@
 # Veri yönetimi ve ortak başarı değerlendirmesi
 
 Zeynep Işıl Pelit · 18 Aralık 2026 · Kişisel PRD 01 §3 ve §6.
-Bu bölüm doğrulanmış veri, validation ve klasik temiz test sonuçlarını içerir.
-Klasik CPU kayıtları da kontrol edildi. YOLO test/CPU ve dayanıklılık
-sonuçları henüz mevcut değildir; iki yöntemin nihai karşılaştırması açıktır.
+Bu bölüm doğrulanmış veri, validation, iki yöntemin temiz test ve dayanıklılık
+sonuçlarını içerir. Klasik CPU kayıtları da kontrol edildi. Ortak hız
+karşılaştırması YOLO'nun aynı cihazdaki ham CPU teslimini bekliyor.
 
 ## Veri kaynağı ve ayrım
 
@@ -93,7 +93,7 @@ K2 daha fazla TP ile birlikte daha fazla FP, Opening daha az tahmin ile
 daha fazla FN üretti. Bu gözlemler hataların tüm fiziksel nedenlerini kanıtlamaz.
 Parametreler test sonucuna göre değiştirilmeyecektir.
 
-## Dondurulmuş klasik yöntemlerin resmî test sonuçları
+## Dondurulmuş yöntemlerin resmî test sonuçları
 
 Beyza'nın üç koşuluk test ZIP'i SHA256
 `fd76510de7c9d1b19f42f197ad05bf4b0b226a8b7820c2ce002d3b2a84213e0d`
@@ -108,10 +108,19 @@ validation'da dondurulan hash'lerle aynı. Metadata'daki temiz çalışma commit
 | K1 | 89 | 55215 | 3051 | 0,1609 | 2,8344 | 0,3046 |
 | K2 | 129 | 103371 | 3011 | 0,1246 | 4,1083 | 0,2419 |
 | K3-Closing | 182 | 77247 | 2958 | 0,2351 | 5,7962 | 0,4518 |
+| YOLO11n, confidence 0,50 | 2953 | 199 | 187 | 93,6865 | 94,0446 | 93,8652 |
 
 Tablo IoU ≥0,50 içindir. Ek IoU >0,33 F1 sonuçları sırasıyla %1,7384,
-%1,2978, %2,2490'dır. İki eşikte per-image ve GT sınıfı toplamları summary
+%1,2978, %2,2490 ve YOLO için %94,3102'dir. İki eşikte per-image ve GT sınıfı toplamları summary
 ile doğrulandı. Testten yeni seçim yapılmadı; K3-Closing kilidi korunuyor.
+
+YOLO'nun 500-ID teslimi ayrıca bağımsız ön kontrol ve ortak evaluator ile
+doğrulandı. Özgün iki summary satırı yeniden üretildi; model baytları ve
+validation'da onaylanan config hash'i aynı. Kaynak batch metadata'sında
+adaptör commit'i verilmemiştir; mevcut kontrol tahmin/model kimliği ve
+sayısal sonucun doğrulamasıdır, çıkarım tekrar edilmedi. Nisanur'un sınıflı
+mAP50=%96,2015 / mAP50-95=%75,3795 sonucu ayrı validator raporudur;
+burada yeniden hesaplanmadı ve ortak F1 ile karıştırılmadı.
 
 Bağımsız seçili hata incelemesinde K3'ün `group90100/90100059` örneğindeki
 602 FP'nin 583'ü hiçbir GT kutusuyla pozitif alanlı kesişmiyor. Aynı örneğin
@@ -162,13 +171,15 @@ tamamlanmalıdır. YOLO ölçümü henüz gelmediğinden hız üstünlüğü idd
 - Dayanıklılık girdileri doğrulandı: aynı 50 resmî test örneğinde üç koşul,
   koşul başına 300 GT. ROI uygunluğu nedeniyle 500 adayın 462'si seçilebilir,
   38'i dışarıdadır. Bu seçim sınır kusurlarına genellemeyi sınırlar. 150 koşul
-  görüntüsü bağımsız 150 örnek değildir. Tahminler henüz ölçülmedi.
+  görüntüsü bağımsız 150 örnek değildir. Altı yöntem/koşulun ROI sonrası
+  sonuçları bağımsız doğrulandı; bu seçim sınırlılığı devam eder.
 - Pilot/validation detect süreleri ortak CPU benchmark yerine kullanılamaz.
   İki yöntem aynı cihaz ve 30 test ID'sinde ayrıca ölçülecektir.
 
 Kod: `src/data`, `src/evaluation`; kritik doğrulamalar: `tests/data`,
-`tests/evaluation`. 18 Aralık kontrolünde Linux'ta **76 test ve 42 alt test**
-geçti. Buna Windows ZIP ad normalleştirme simülasyonu dahildir; native Windows
+`tests/evaluation`. Güncel develop'un kökten kontrolünde Linux'ta
+**723 test ve 116 alt test** geçti. Buna Windows ZIP ad normalleştirme
+simülasyonu ve üretim CLI'sinin test keşfine girmeme kontrolü dahildir; native Windows
 tam-suite sonucu ayrıca ekip tarafından doğrulanacaktır.
 
 Kanıtlar: bu dizindeki `test_delivery_2026-12-18.json`,
@@ -181,12 +192,11 @@ Komutlar ve paket bağlantıları: `docs/evaluation_setup.md`,
 `docs/test_data_delivery.md`. Nihai teslim kabulü:
 `docs/final_evaluation_handoff.md`.
 
-## Sonuçlar gelince tamamlanacak rapor parçaları
+## Kalan rapor parçaları
 
-YOLO'nun 500 test örneği sonuçları, Beyza ile
-ortak son test hata yorumu, üç dayanıklılık koşulunun eşleştirilmiş sonuç
-kontrolü ve YOLO CPU ölçümünü içeren ortak hız tablosu beklemededir.
-Bu alanlara validation veya mock sonuçları aktarılmadı.
+Beyza ile ortak son test hata yorumu ve YOLO CPU ölçümünü içeren ortak hız
+tablosu beklemededir. Temiz test ve dayanıklılık bölümleri tamamlandı.
+Eksik CPU alanına detect-only süreleri veya mock sonuçlar aktarılmadı.
 
 ## Dayanıklılık tesliminin güncel kabulü
 
@@ -194,8 +204,21 @@ Nisanur ve Beyza'nın üçer koşusu, toplam 300 tahmin satırı, bağımsız ö
 kontrolden geçti. Her koşul aynı 50 resmî test ID'si ve 300 GT kutusuna sahip;
 eksik/hatalı kayıt yok. Config/manifest/GT/model kilitleri uyumlu. Klasik
 config clean frozen config'ten yalnız önceden kararlaştırılan ROI ile ayrılır.
-ROI sonrası başarı metriğini Elif kendi koşucusuyla üretecektir; Işıl bu
-kontrolde tahmin kırpması veya puanlama yapmadı.
+Elif ROI sonrası sonuçları teslim etti. Işıl kaynak tahmin–kırpılmış kayıt
+ilişkisini, ROI sayaçlarını ve altı koşunun iki eşikte summary/per-image/
+per-class çıktılarını ortak evaluator ile bağımsız doğruladı. Elif'in koşucusu
+değiştirilmedi ve yeniden çalıştırılmadı; kaydedilmiş ROI çıktıları denetlendi.
+
+| Yöntem | Clean F1 % | Shift3 F1 % | Brightness80 F1 % |
+| --- | ---: | ---: | ---: |
+| K3-Closing | 0,4780 | 0,4894 | 0,0000 |
+| YOLO11n | 95,8264 | 95,1424 | 95,6667 |
+
+Tablo IoU ≥0,50 içindir. YOLO'da clean'e göre değişim yaklaşık -0,6840 ve
+-0,1597 yüzde puandır. K3'te shift sonrası F1'in küçük artışı TP'nin 18'den
+6'ya ve recall'ın %6'dan %2'ye düşmesiyle birlikte okunmalıdır; azalan FP,
+kaçırmaların artmasını örter. İstatistiksel anlamlılık iddiası kurulmadı.
+Tam kanıt ve sınırlar `final_evaluation_check_2026-12-18.md` dosyasındadır.
 
 Yeni POSIX arşivdeki 259 içerik dosyası önceki paketle aynıdır; tam
 kaynak/piksel/GT denetimi `passed` verdi. Eski ZIP'in paketleme uyarısı

@@ -24,19 +24,12 @@
     "Reproduction commands and final-delivery acceptance checklist",
     "Actual trained best.pt file SHA256 independently verified",
     "POSIX robustness repack verified: 259 identical content files; warning closed",
-    "YOLO and K3 robustness deliveries accepted: 6 conditions, 300 prediction rows, no errors"
+    "YOLO and K3 robustness deliveries accepted: 6 conditions, 300 prediction rows, no errors",
+    "Independent YOLO 500-ID test scoring; original common summary reproduced",
+    "Six robustness results independently reproduced, including source-to-ROI record verification and all per-image/per-class outputs",
+    "Final clean-test comparison and robustness report sections"
   ],
   "pending": [
-    {
-      "task": "YOLO 500-ID clean test score",
-      "owner": "Nisanur",
-      "required": "Clean test predictions/errors/run_meta/config and final freeze/decision records; actual best.pt bytes already hash-verified"
-    },
-    {
-      "task": "Robustness result validation",
-      "owner": "Elif -> Işıl",
-      "required": "Elif ROI-clipped shared evaluator outputs for the six now-accepted deliveries; input predictions already received"
-    },
     {
       "task": "Shared classical/YOLO CPU comparison",
       "owner": "Nisanur / shared Beyza device",
@@ -48,9 +41,9 @@
       "required": "Beyza comments on supplied high FP/FN cases; no parameter or GT changes"
     },
     {
-      "task": "Final report external-results sections",
+      "task": "Final report CPU comparison and joint error-review addendum",
       "owner": "Işıl after deliveries",
-      "required": "Verified YOLO test, robustness and shared CPU results"
+      "required": "Only verified YOLO CPU timing records and joint final error comments remain; clean test/robustness sections complete"
     }
   ],
   "follow_up": [
@@ -68,12 +61,17 @@
     }
   ],
   "verification": {
-    "data_evaluation_tests_passed": 76,
-    "subtests_passed": 42,
-    "platform": "Linux; Windows ZIP reader normalization simulated",
-    "full_repo_suite_claimed": false
+    "full_repo_suite_claimed": true,
+    "command": "python -m pytest -q",
+    "tests_passed": 723,
+    "subtests_passed": 116,
+    "platform": "Linux, Python 3.12.16; actual Windows full-suite reply still pending",
+    "base_develop_sha": "200a1de61dffcf15b27b77148a1840d93c197d76",
+    "real_yolo_test_reproduced": true,
+    "real_robustness_six_results_reproduced": true
   },
   "metric_selection_changed_on_test": false,
   "source_data_changed": false,
-  "other_owners_modules_changed": false
+  "other_owners_modules_changed": false,
+  "latest_drive_observation": "YOLO clean test and robustness result packages received; no YOLO shared-device CPU timing delivery found in the checked project folders/search."
 }
