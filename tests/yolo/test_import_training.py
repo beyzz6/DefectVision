@@ -69,6 +69,29 @@ def fake_loader(export, monkeypatch):
     return models
 
 
+def test_reported_starting_hash_is_not_local_verification(export, tmp_path):
+    env = tmp_path / "colab.json"
+    write_model_meta(env, {"pretrained_sha256": "a" * 64, "ultralytics": "8.3.202"})
+    meta = read_object(importer.import_training(**export, environment=env))
+    assert meta["reported_starting_weight_sha256"] == "a" * 64
+    assert meta["starting_weight_sha256"] is None and meta["approval_status"] == "unconfirmed"
+    assert meta["training_environment"] == read_object(env)
+    assert meta["ultralytics_version"] == "8.3.202"
+
+
+@pytest.mark.parametrize("record", [
+    {"pretrained_sha256": "invalid"},
+    {"ultralytics": "8.3.202", "ultralytics_version": "8.0.0"},
+    {"ultralytics": "8.0.0"},
+])
+def test_bad_colab_record(export, tmp_path, record):
+    env = tmp_path / "colab.json"
+    write_model_meta(env, record)
+    with pytest.raises(ValueError, match="pretrained|version"):
+        importer.import_training(**export, environment=env, verify_trusted_checkpoints=True)
+    assert not export["output_dir"].exists()
+
+
 def test_unverified_is_not_completed_or_local_environment(export, monkeypatch):
     monkeypatch.setattr(importer, "load_model", lambda *_: pytest.fail("Unexpected model load"))
     path = importer.import_training(**export)

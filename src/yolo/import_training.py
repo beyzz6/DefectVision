@@ -18,7 +18,7 @@ from .config import load_config
 from .inference import load_model
 from .metadata import canonical_sha256, utc_now, write_model_meta
 from .training import build_training_args, select_best_validation_epoch
-from .validate_dataset import validate_id_map
+from .validate_dataset import valid_sha256, validate_id_map
 from .weights import calculate_sha256, inspect_weight
 
 MAP = "metrics/mAP50-95(B)"
@@ -139,6 +139,12 @@ def import_training(
     env = json.loads(Path(environment).read_text(encoding="utf-8")) if environment else {}
     if not isinstance(env, dict):
         raise ValueError("Expected a training environment JSON object")
+    reported = env.get("pretrained_sha256")
+    if reported is not None and not valid_sha256(reported):
+        raise ValueError("Invalid reported pretrained_sha256")
+    release = env.get("ultralytics_version", env.get("ultralytics"))
+    if "ultralytics" in env and release != env["ultralytics"]:
+        raise ValueError("Conflicting Ultralytics versions")
     cfg = load_config(config)
     args_file, results = root / "args.yaml", root / "results.csv"
     args, runtime = _arguments(args_file, config, cfg)
@@ -156,7 +162,7 @@ def import_training(
     verified = verify_trusted_checkpoints is True
     fitness = {}
     if verified:
-        if env.get("ultralytics_version", "8.3.202") != "8.3.202":
+        if ("ultralytics_version" in env or "ultralytics" in env) and release != "8.3.202":
             raise ValueError("Environment differs from supported checkpoint version")
         for name, score in (("best", best["map50_95"]), ("last", history[MAP][-1])):
             fitness[name] = _verify_checkpoint(
@@ -170,6 +176,7 @@ def import_training(
         "checkpoints_verified": verified, "approval_status": "unconfirmed", "source_commit": source_commit,
         "work_type": "full", "package_type": "full", "model_name": cfg["model"]["name"],
         "training_environment": env, "starting_weight_path": args["model"], "starting_weight_sha256": None,
+        "reported_starting_weight_sha256": reported,
         "runtime_args": runtime, "target_epochs": args["epochs"], "completed_epochs": len(history["epoch"]),
         "requested_batch": cfg["training"]["batch"], "actual_batch": args["batch"],
         "image_size": args["imgsz"], "seed": args["seed"], "augmentation": cfg["training"]["augmentation"],
@@ -178,7 +185,7 @@ def import_training(
         "csv_best_validation_epoch": best["epoch"], "csv_best_validation_map50_95": best["map50_95"],
         "validation_map50_95": history[MAP], "best_validation_epoch": None,
         "best_validation_map50_95": fitness.get("best"), "model_selection_metric": "mAP50-95" if verified else None,
-        "checkpoint_fitness": fitness, "ultralytics_version": "8.3.202" if verified else env.get("ultralytics_version"),
+        "checkpoint_fitness": fitness, "ultralytics_version": "8.3.202" if verified else release,
     }
     canonical_sha256(meta)
     out.mkdir(parents=True, exist_ok=False)
