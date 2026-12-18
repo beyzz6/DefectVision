@@ -1,0 +1,90 @@
+{
+  "experiment_id": "yolo11n_test_results_001",
+  "split": "test",
+  "evaluation_id": "yolo11n_test_001",
+  "training_id": "yolo11n_full_001",
+  "validation_decision_id": "yolo11n_val_sweep_001",
+  "approval_status": "unconfirmed",
+  "operating_confidence": 0.5,
+  "area_limits_px2": [
+    1202.88,
+    1751.4000000000005
+  ],
+  "area_method": "validation GT, linear P33/P67, upper bound inclusive",
+  "complete": true,
+  "is_mock": false,
+  "manifest_sha256": "594eacf92f2c60a4aedfbba9342122ee6dc0bf09b13870b94e7623cf46f6b0f0",
+  "ground_truth_sha256": "79efe83a6259b7108a3830121f8ca2b5ad0b83ec4cbfd75a4cda4401577a65b9",
+  "id_map_sha256": "f5cddfa63c624a33b17900e7e7513b9c9c65fa4ba1d47cee4603ad563f1a6456",
+  "images_sha256": "e74ab0bac0c23e4b992bce878b89055191557087a6c9a2956d00732d9d978298",
+  "model_sha256": "7ebc5ac651821f48301a53a67fee6da1a65c49f11738dd593dd43fef8955242a",
+  "source_config_sha256": "b9b63545a62e041fcacb44b871f49206d8fe53b4ddd45ce1e0e66f5aab32f0d6",
+  "decision_sha256": "b20be55b91b1e56f8368d8467171e4a12ed9b187c30ae42915be9c3bd6b473cf",
+  "method_config_sha256": "28750d49eb94d2ebe7be7ce8b27b884f00548b1a80ebf543533f1c668d3d9180",
+  "predictions_sha256": "651437d8d4d15285f8df3b6d2dbdb988b21659dcde0db6cf79c57250e9698b6d",
+  "output_manifest_sha256": "e1dfe8daa7c7180a29679b2a29b20a012fb2dbca0dc0346fe1460c4b5008f664",
+  "common": [
+    {
+      "method": "yolo",
+      "condition": "clean",
+      "split": "test",
+      "iou_threshold": 0.5,
+      "n_images": 500,
+      "n_gt": 3140,
+      "n_pred": 3152,
+      "tp": 2953,
+      "fp": 199,
+      "fn": 187,
+      "precision": 0.9368654822335025,
+      "recall": 0.9404458598726114,
+      "f1": 0.938652256834075,
+      "mean_matched_iou": 0.8752295644819039,
+      "is_mock": false,
+      "status": "complete",
+      "operator": ">="
+    },
+    {
+      "method": "yolo",
+      "condition": "clean",
+      "split": "test",
+      "iou_threshold": 0.33,
+      "n_images": 500,
+      "n_gt": 3140,
+      "n_pred": 3152,
+      "tp": 2967,
+      "fp": 185,
+      "fn": 173,
+      "precision": 0.9413071065989848,
+      "recall": 0.9449044585987261,
+      "f1": 0.9431023521932613,
+      "mean_matched_iou": 0.8731084801020454,
+      "is_mock": false,
+      "status": "complete",
+      "operator": ">"
+    }
+  ],
+  "classified": {
+    "map50": 0.9620150744395191,
+    "map50_95": 0.7537954815382114,
+    "precision": 0.9414215740183508,
+    "recall": 0.9214798854600094,
+    "pr_confidence": 0.5425425425425425,
+    "pr_basis": "Ultralytics smoothed mean F1 maximum at IoU 0.50"
+  },
+  "matrix_settings": {
+    "confidence": 0.25,
+    "iou": 0.45,
+    "rows": "predicted",
+    "columns": "true"
+  },
+  "positional_matches": {
+    "correct_class": 2910,
+    "class_mismatch": 43
+  },
+  "tables_sha256": {
+    "yolo11n_val_test_comparison.csv": "99e78213c7cbfd49746e0e6e17058edb88882c7f9998fe97de2028fc25d90cf5",
+    "yolo11n_test_per_class.csv": "38dd1bb273a29940b6b8d221766ae391f9a4c0cc85ec51514f0d2e074c5d1eaa",
+    "yolo11n_test_size_analysis.csv": "ea7a0ecfdfa5ec210731772d02986d11fd7d044ab7e002025437bd576ac30888",
+    "yolo11n_test_error_analysis.csv": "c2420e8d08f2b1d5d1bcaf840169a10ac50ea9aa8b8325572292a4397f3b98da"
+  }
+}
