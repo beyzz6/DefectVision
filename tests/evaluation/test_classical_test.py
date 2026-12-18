@@ -8,7 +8,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from src.evaluation.classical_test import RUNS, evaluate_archive
+from src.evaluation.classical_test_evaluation import RUNS, evaluate_archive
 from src.evaluation.evaluate import digest
 
 
