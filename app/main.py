@@ -81,10 +81,20 @@ CSS = """
     font-size: 20px;
     font-weight: 650;
 }
-[data-testid="stCaptionContainer"] p {
-    font-size: 14px;
-    color: #475569;
+/* Strong contrast for captions and helper text on the light presentation page. */
+.block-container [data-testid="stCaptionContainer"],
+.block-container [data-testid="stCaptionContainer"] :is(div, p, span, small),
+.block-container [data-testid="stImageCaption"],
+.block-container [data-testid="stImageCaption"] :is(div, p, span, small) {
+    color: #334155 !important;
+    opacity: 1 !important;
+    font-size: 15px;
     line-height: 1.6;
+}
+.block-container [data-testid="stMetricLabel"] p,
+.block-container [data-testid="stWidgetLabel"] p {
+    color: #334155 !important;
+    opacity: 1 !important;
 }
 [data-testid="stSidebar"] label {
     font-size: 16px;
@@ -98,10 +108,16 @@ CSS = """
 }
 
 /* Dark sidebar: override the light-page caption color. */
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p,
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] :is(div, p, span, small),
 [data-testid="stSidebar"] [data-testid="stExpander"] summary p,
 [data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stMarkdownContainer"] p {
     color: #e2e8f0 !important;
+    opacity: 1 !important;
+}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+    font-size: 15px;
+    line-height: 1.6;
 }
 [data-testid="stSidebar"] [data-testid="stExpander"] summary { color: #f1f5f9 !important; }
 [data-testid="stSidebar"] [data-testid="stTextInput"] input { color: #102238; background: #f8fafc; }
