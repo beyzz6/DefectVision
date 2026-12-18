@@ -1,0 +1,18 @@
+{
+  "status": "verified_in_owner_branch",
+  "source_branch": "feature/classical-final-config",
+  "source_commit": "8c0f54dfdadeac08cc746fc5d715343b17f7a4b7",
+  "selected": "K3-Closing",
+  "threshold": 15,
+  "min_area": 10,
+  "config_sha256": {
+    "configs/classical/K1.json": "f2a4bbb5e393131004313a661532c678e442227d94e76dc86a854569d72b2617",
+    "configs/classical/K2.json": "92726206b5855b026153e872bbd055be5b8f95a90705d4ab53877fd6c479e1db",
+    "configs/classical/K3-Closing.json": "c3fa24473d4664172a20239ec8f624e14c08df92af718f98c20898aee1003e8e"
+  },
+  "default_config_sha256": "c3fa24473d4664172a20239ec8f624e14c08df92af718f98c20898aee1003e8e",
+  "detector_blob": "af9d30dfca657ab1befdcffe2bfb75680939da78",
+  "validation_counts_match": true,
+  "merged_into_develop_at_check": false,
+  "test_predictions_received": false
+}

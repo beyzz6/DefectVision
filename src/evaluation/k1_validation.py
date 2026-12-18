@@ -14,7 +14,12 @@ from .evaluate import digest
 from .run_batch import run_tasks
 
 CANDIDATES = tuple((threshold, area) for threshold in (15, 30, 60) for area in (2, 5, 10))
-REFERENCE_CONFIG = Path(__file__).resolve().parents[2] / "configs/classic.json"
+def reference_config_path(root):
+    frozen_k1 = root / "configs/classical/K1.json"
+    return frozen_k1 if frozen_k1.is_file() else root / "configs/classic.json"
+
+
+REFERENCE_CONFIG = reference_config_path(Path(__file__).resolve().parents[2])
 
 
 def write_json(path, value):
