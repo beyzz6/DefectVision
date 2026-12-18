@@ -57,11 +57,23 @@ Kaynak tahminler ve GT değişmedi; kaynak-kırpılmış dosya hash zinciri doğ
 
 ## Süre, test ve açık bağımlılıklar
 
-Klasik CPU'nun 270 ham ölçümü daha önce doğrulandı. YOLO ortak cihaz/30 ID/
-1 thread/batch=1/5 warm-up/3 tekrar ham teslimi incelenen Drive klasörlerinde
-bulunmadı. YOLO test veya dayanıklılık detect süreleri bu CPU tablosunun
-karşılığı olarak kullanılmadı; hız üstünlüğü hesaplanmadı. Açık OS sürümü kaydı
-ve Beyza ile ortak son klasik hata yorumu da bekleniyor.
+Klasik CPU'nun 270 ve YOLO'nun 90 ham ölçümü doğrulandı. Ortak cihaz,
+30 ID ve sıra, 1 thread, batch=1, 5 warm-up, 3 tekrar kayıtları uyumlu.
+
+| Yöntem | Ortalama ms | Medyan ms | 1000 / ortalama ms |
+| --- | ---: | ---: | ---: |
+| K1 | 5,2603 | 5,1679 | 190,1026 |
+| K2 | 6,0306 | 5,9927 | 165,8201 |
+| K3-Closing | 6,1096 | 5,7008 | 163,6760 |
+| YOLO11n | 104,4569 | 103,4330 | 9,5733 |
+
+Bu cihaz/protokolde K3-Closing yaklaşık 17,0971 kat daha düşük ortalama
+gecikme gösterdi; tespit F1 farkıyla birlikte raporlanır. FPS gecikmeden
+türetilir, okuma/model yükleme dahil uçtan uca video hızı değildir. Test ve
+dayanıklılık detect-only süreleri bu tabloya karıştırılmadı. Son YOLO kaydı
+OS sürümünü sağladı. Kaynak doğrulamalar ve ortam/güç profili sınırları
+`cpu_comparison_2026-12-18.md` içindedir. Ana bekleyen kapı Beyza'nın iki TP,
+bir FP ve bir FN örneğine ilişkin ortak son görsel yorumudur.
 
 Güncel develop'un temiz kopyasında kökten `python -m pytest -q`: Linux/Python
 3.12.16 üzerinde 723 test ve 116 alt test geçti. Bu çalışma kod değiştirmedi;

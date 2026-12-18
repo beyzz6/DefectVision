@@ -2,8 +2,8 @@
 
 Zeynep Işıl Pelit · 18 Aralık 2026 · Kişisel PRD 01 §3 ve §6.
 Bu bölüm doğrulanmış veri, validation, iki yöntemin temiz test ve dayanıklılık
-sonuçlarını içerir. Klasik CPU kayıtları da kontrol edildi. Ortak hız
-karşılaştırması YOLO'nun aynı cihazdaki ham CPU teslimini bekliyor.
+sonuçlarını içerir. İki yöntemin ortak cihazdaki CPU kayıtları ve hız
+karşılaştırması da doğrulandı. Beyza'nın ortak son görsel yorumu bekleniyor.
 
 ## Veri kaynağı ve ayrım
 
@@ -131,7 +131,7 @@ paketine eklendi. Tüm FP'lerin etiketsiz gerçek kusur olduğu veya tüm hatala
 tek bir nedenden kaynaklandığı iddia edilmez. Beyza ile ortak son görsel
 yorum henüz beklenmektedir; kaynak GT ve yöntem ayarları değişmedi.
 
-## Klasik CPU ölçüm kayıtlarının kontrolü
+## Ortak CPU ölçüm kayıtlarının kontrolü
 
 Ham ZIP SHA256:
 `031791aba5fd1096990cae35f7a7f717189eefc619a4ebac9136d2977b09b872`.
@@ -144,14 +144,32 @@ metadata ortalama ve medyanları ham CSV'den yeniden doğrulandı.
 | K1 | 90 | 5,260318 | 5,167900 |
 | K2 | 90 | 6,030631 | 5,992700 |
 | K3-Closing | 90 | 6,109630 | 5,700800 |
+| YOLO11n | 90 | 104,456909 | 103,432950 |
 
 Bildirilen ortam i5-12500H, 16 GB RAM, ASUS Recommended güç profili,
 Python 3.12.16, OpenCV 4.10.0, NumPy 1.26.4; 1 thread, batch=1,
 5 warm-up ve 3 tekrardır. Sabit commit'teki benchmark kodu görüntüleri ölçümden
 önce yükleyip warm-up sonrası bütün detect çağrısını zamanlıyor; aynı detector
 ön işleme ve son işlemleri içerir. Ölçüm Işıl'ın cihazında tekrar edilmedi.
-OS sürümü arşivde açıkça verilmemiştir; ortak YOLO karşılaştırması için
-tamamlanmalıdır. YOLO ölçümü henüz gelmediğinden hız üstünlüğü iddiası yoktur.
+YOLO'nun 90 ham ölçümü de alındı; ortalama, medyan, min/max, standart sapma,
+p95 ve 1000/ortalama-ms değerleri yeniden hesaplanıp metadata ile eşleştirildi.
+Aynı ID sırası, 30 görüntü hash'i, model/config kimliği ve önce/ısınma sonrası/
+son thread değerleri doğrulandı. Kaynak/paketleme kodu değiştirilmedi.
+Görüntü okuma ve model yükleme ölçüm dışında; ön işleme/detect/son işleme dahil.
+
+YOLO için türetilmiş hız 9,5733 FPS. K3-Closing bu cihaz/protokolde ortalama
+çağrı süresi bakımından yaklaşık 17,0971 kat daha hızlıdır. Bu fark tespit
+başarısıyla birlikte okunmalıdır: test F1'i K3 için %0,4518, YOLO için
+%93,8652'dir. FPS gecikmeden türetilir, uçtan uca video akış hızı değildir.
+Yeni yöntem/parametre seçilmedi.
+
+YOLO kaydı OS sürümünü `Windows-11-10.0.26300-SP0` olarak sağladı; klasik
+kayıtta OS ayrıca yoktur. ASUS Recommended klasik ortam kaydından gelir,
+YOLO metadata'sında ayrı güç profili alanı yoktur. Aynı cihaz beyanı ve
+CPU/RAM/Python/NumPy/OpenCV/thread uyumu kontrol edildi; ölçüm fiziksel
+olarak yeniden tekrarlanmadı. Paket index hash'i metadata'da var, paket kodu
+bu iki dosya içinde teslim edilmedi. Ayrıntı `cpu_comparison_2026-12-18.md`
+ve `yolo_cpu_check_2026-12-18.json` dosyalarındadır.
 
 ## Sınırlılıklar ve tekrar üretilebilirlik
 
@@ -194,9 +212,10 @@ Komutlar ve paket bağlantıları: `docs/evaluation_setup.md`,
 
 ## Kalan rapor parçaları
 
-Beyza ile ortak son test hata yorumu ve YOLO CPU ölçümünü içeren ortak hız
-tablosu beklemededir. Temiz test ve dayanıklılık bölümleri tamamlandı.
-Eksik CPU alanına detect-only süreleri veya mock sonuçlar aktarılmadı.
+Beyza'nın iki TP, bir FP ve bir FN örneğine ilişkin ortak son test hata yorumu
+beklemededir. Temiz test, dayanıklılık ve ortak CPU bölümleri tamamlandı.
+Ham kayıtların doğrulandığı CPU tablosuna pilot/test detect süreleri veya
+mock sonuçlar aktarılmadı.
 
 ## Dayanıklılık tesliminin güncel kabulü
 
