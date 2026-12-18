@@ -151,12 +151,18 @@ class FileIndex:
             elif path.is_dir():
                 self.image_roots.insert(0, path)
 
-    def find(self, name, sha, label):
-        for path in dict.fromkeys(self.files[name]):
+    def matches(self, name, sha, preferred=None):
+        candidates = ([preferred] if preferred and preferred.is_file() else []) + self.files[name]
+        for path in dict.fromkeys(candidates):
             if path not in self.hashes:
                 self.hashes[path] = digest(path)
             if self.hashes[path] == sha:
-                return path
+                yield path
+
+    def find(self, name, sha, label, preferred=None):
+        path = next(self.matches(name, sha, preferred), None)
+        if path is not None:
+            return path
         raise ValueError("Eksik/dogrulanamayan " + label + " (" + name + ", SHA256 " + sha + ")")
 
 
@@ -259,7 +265,8 @@ def bind_profiles(root, reports, index):
     for condition in ROBUST_CONDITIONS:
         source = next(r for r in ri["conditions"] if r["condition"] == condition)
         manifest_file = find("manifest.csv", source["manifest_sha256"], condition + " manifest")
-        gt = find("ground_truth.jsonl", source["ground_truth_sha256"], condition + " GT")
+        gt = find("ground_truth.jsonl", source["ground_truth_sha256"], condition + " GT",
+                  preferred=manifest_file.parent / "ground_truth.jsonl")
         manifest = records(csv_rows(manifest_file))
         if set(manifest) != selected or any(r["split"] != "test" for r in manifest.values()):
             raise ValueError("Dayaniklilik ID kapsam hatasi: " + condition)
@@ -278,14 +285,27 @@ def bind_profiles(root, reports, index):
         classical, yolo = roi(classical_run), roi(yolo_run)
         check_predictions(classical, "K3", condition, selected)
         check_predictions(yolo, "yolo", condition, selected)
-        stage_path = find("stage_index.csv", rs[classical_run + "/stages/stage_index.csv"], classical_run + " stage")
-        stage_root = stage_binding(stage_path, selected)
-        # The stage-index delivery also provides SHA256 for each recorded PNG.
-        for row in csv_rows(stage_path):
-            actual = stage_root / rel_member(row["path"])
-            key = classical_run + "/" + actual.relative_to(stage_path.parent.parent).as_posix()
-            if key not in rs or digest(actual) != rs[key]:
-                raise ValueError("Stage PNG hash hatasi: " + str(actual))
+        # All three delivered stage indices can have identical bytes. The
+        # index hash alone cannot identify a condition: verify every PNG too.
+        candidates = sorted(
+            index.matches("stage_index.csv", rs[classical_run + "/stages/stage_index.csv"]),
+            key=lambda p: p.parent.parent.name != classical_run,
+        )
+        stage_path = stage_root = None
+        for candidate in candidates:
+            try:
+                candidate_root = stage_binding(candidate, selected)
+                for row in csv_rows(candidate):
+                    actual = candidate_root / rel_member(row["path"])
+                    key = classical_run + "/" + actual.relative_to(candidate.parent.parent).as_posix()
+                    if key not in rs or digest(actual) != rs[key]:
+                        raise ValueError("Stage PNG hash hatasi: " + str(actual))
+            except (OSError, ValueError):
+                continue
+            stage_path, stage_root = candidate, candidate_root
+            break
+        if stage_path is None:
+            raise ValueError("Eksik/dogrulanamayan stage index veya PNG: " + classical_run)
         profiles[profile_key(condition, "K3")] = dict(
             data_root=data_root, manifest_path=manifest_file, gt_path=gt,
             classical_path=classical, yolo_path=yolo, metadata_path=meta,
@@ -293,6 +313,79 @@ def bind_profiles(root, reports, index):
         print(condition, "K3: 50/50/50, GT 300, images + 15 stages OK")
     return {key: {field: portable_path(root, path) for field, path in fields.items()}
             for key, fields in profiles.items()}
+
+
+
+def verify_visual_inputs(root, profiles, reader=None, draw=None):
+    """Decode all unique test/ref/stage images using the actual UI reader.
+    Also run an overlay smoke check per profile; no prediction or scoring.
+    """
+    from xml.etree import ElementTree
+    if reader is None:
+        from app.data_loader import load_image
+        reader = load_image
+    if draw is None:
+        from app.visualization import draw_comparison
+        draw = draw_comparison
+    from app.presentation_data import BOX_CLASS_NAMES
+
+    decoded = {}
+    svg_checked = set()
+    overlays = 0
+
+    def checked(path, size):
+        path = path.resolve()
+        if path not in decoded:
+            state = reader(path)
+            decoded[path] = (tuple(state.shape), str(state.dtype))
+            if decoded[path] != ((*size, 3), "uint8"):
+                raise ValueError("UI goruntu boyut/kanal/tip hatasi: " + str(path))
+            return state
+        if decoded[path] != ((*size, 3), "uint8"):
+            raise ValueError("Manifest goruntu boyut uyusmazligi: " + str(path))
+        return None
+
+    for name, fields in profiles.items():
+        paths = {k: root / v for k, v in fields.items()}
+        manifest = {r["sample_id"]: r for r in csv_rows(paths["manifest_path"]) if r["split"] == "test"}
+        def size_of(row):
+            return int(row["height"]), int(row["width"])
+        for row in manifest.values():
+            for field in ("reference_path", "test_path"):
+                checked(paths["data_root"] / rel_member(row[field]), size_of(row))
+        for row in csv_rows(paths["stage_path"]):
+            checked(paths["stage_root"] / rel_member(row["path"]), size_of(manifest[row["sample_id"]]))
+        if name == "real_clean":
+            for filename in EVIDENCE:
+                path = (paths["stage_root"] / filename).resolve()
+                try:
+                    svg = path.read_text(encoding="utf-8-sig")
+                    tree = ElementTree.fromstring(svg[svg.index("<svg"):svg.rindex("</svg>") + 6])
+                    if tree.tag.rsplit("}", 1)[-1] != "svg":
+                        raise ValueError("SVG kok etiketi yok")
+                except (ValueError, ElementTree.ParseError) as error:
+                    raise ValueError("SVG hata kaniti okunamadi: " + str(path)) from error
+                svg_checked.add(path)
+        gt = records(jsonl_rows(paths["gt_path"]))
+        classical = records(jsonl_rows(paths["classical_path"]))
+        yolo = records(jsonl_rows(paths["yolo_path"]))
+        # Include all registered clean evidence samples in the overlay checks.
+        sample_ids = {next(iter(manifest))}
+        if name == "real_clean":
+            sample_ids.update(r["sample_id"] for r in csv_rows(paths["stage_path"]))
+        for sample_id in sorted(sample_ids):
+            row = manifest[sample_id]
+            img = reader(paths["data_root"] / rel_member(row["test_path"]))
+            for kind, predictions in (("classical", classical), ("yolo", yolo)):
+                out = draw(img, predictions[sample_id]["boxes"], kind,
+                           gt_boxes=gt[sample_id]["boxes"], class_names=BOX_CLASS_NAMES)
+                if out.shape != img.shape or str(out.dtype) != "uint8":
+                    raise ValueError("UI kutu cizim hatasi: " + name + "/" + sample_id)
+                overlays += 1
+        print("UI gorunum kontrolu:", name, "OK")
+
+    print(f"GORSEL DOGRULAMA: {len(decoded)} benzersiz raster, {len(svg_checked)} SVG, {overlays} kutu cizimi OK")
+    return len(decoded), len(svg_checked), overlays
 
 
 def portable_path(root, path):
@@ -326,6 +419,7 @@ def main():
     parser.add_argument("--archives", action="append", default=[], help="ZIP dosyasi veya ZIP'lerin bulundugu klasor (tekrarlanabilir)")
     parser.add_argument("--search-root", action="append", default=[], help="Onceden cikarilmis teslimlerin ek kok dizini (tekrarlanabilir)")
     parser.add_argument("--check-only", action="store_true", help="Ayar dosyasini yazma")
+    parser.add_argument("--verify-images", action="store_true", help="Tum benzersiz gercek goruntuleri UI okuyucusuyla ac, SVG ve ornek kutu cizimini denetle")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     settings_file = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "DefectVision/ui_settings.json"
@@ -349,11 +443,13 @@ def main():
             print("Yerel dosyalar eksik:", error)
             unpack_deliveries(root, args.archives, reports)
             profiles = build()
+        if args.verify_images:
+            verify_visual_inputs(root, profiles)
         if not args.check_only:
             write_settings(settings_file, old, profiles)
             print("6 GERCEK UI PROFILI KURULDU:", settings_file)
         print("TUM GERCEK UI GIRDILERI DOGRULANDI. Yeni deney veya veri degisikligi yok.")
-    except (OSError, ValueError, KeyError, TypeError, StopIteration, zipfile.BadZipFile) as error:
+    except (OSError, ValueError, KeyError, TypeError, StopIteration, ImportError, zipfile.BadZipFile) as error:
         parser.exit(1, f"Kurulum tamamlanamadi; ayarlar degistirilmedi.\n{error}\n")
 
 

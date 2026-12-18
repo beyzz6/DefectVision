@@ -178,6 +178,23 @@ class TestDataLoader(unittest.TestCase):
         self.assertTrue(np.all(result == 200))
 
 
+    def test_unicode_image_path(self):
+        directory = self.root / "Görüntüler"
+        directory.mkdir()
+        path = directory / "örnek.png"
+        original = np.full((640, 640), 200, dtype=np.uint8)
+        ok, encoded = cv2.imencode(".png", original)
+        self.assertTrue(ok)
+        path.write_bytes(encoded.tobytes())
+        self.assertTrue(np.all(load_image(path) == 200))
+
+    def test_empty_image_file(self):
+        path = self.root / "bozuk.png"
+        path.write_bytes(b"")
+        with self.assertRaisesRegex(ValueError, "okunamadı"):
+            load_image(path)
+
+
 class TestVisualization(unittest.TestCase):
 
     def setUp(self):

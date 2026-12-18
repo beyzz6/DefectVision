@@ -33,7 +33,7 @@ Proje kökünde, Streamlit'i durdurduktan sonra:
 
 ```powershell
 python -m pip install -r requirements/ui.txt
-python -m app.configure_ui --archives "$env:USERPROFILE\Downloads"
+python -m app.configure_ui --archives "$env:USERPROFILE\Downloads" --verify-images
 python -m unittest discover -s tests/app -q
 python -m streamlit run app/main.py
 ```
@@ -56,8 +56,11 @@ kullanır. Tam manifest/GT, üç klasik temiz tahmin, temiz YOLO, üç koşulun
 manifestleri/GT'leri, altı ROI tahmini, birleşik metadata/summary ve dayanıklılık
 stage PNG hash'leri bağımsız kayıtlarla kontrol edilir. Aynı 50 resmî ID,
 500 temiz test ID'si ve GT toplamları denetlenir. Görüntü ve stage dosya
-yollarının varlığı kontrol edilir (önceden çıkarılmış ham görüntüler için
-piksel düzeyinde yeniden denetim yapılmaz). Temiz stage arşivi için Elif'in
+yollarının varlığı kontrol edilir. `--verify-images` ile tüm benzersiz test,
+referans ve stage rasterları gerçek UI okuyucusuyla açılıp boyut/kanal/tip
+kontrol edilir; dört SVG ayrıştırılır ve her profil için örnek GT/tahmin
+kutu çizimleri denenir. Önceden çıkarılmış ham görüntüler için piksel
+düzeyinde yeniden denetim yapılmaz. Temiz stage arşivi için Elif'in
 teslim sırasında kaydettiği ZIP SHA256 kullanılır; önceden çıkarılmış temiz
 stage dosyalarında kapsam ve dört SVG'nin varlığı kontrol edilir.
 
@@ -71,9 +74,16 @@ Beklenen kontrol çıktısı:
 - clean K1/K2/K3: her yöntem 500/500/500, GT 3140
 - clean_subset/shift3/brightness80: her koşul 50/50/50, GT 300
 - K3 için kayıtlı aşamalar: üç örnek ve 15 aşama; temiz testte dört SVG kanıtı
+- `--verify-images`: GORSEL DOGRULAMA (benzersiz raster, dört SVG, örnek kutu çizimleri) OK
 - 6 GERCEK UI PROFILI KURULDU
 - TUM GERCEK UI GIRDILERI DOGRULANDI.
 
 Eksik/dogrulanamayan bir dosya bildirilirse belirtilen özgün teslimi indirin.
 Başka bir dosya adı vererek, MOCK kayıtla veya başka yöntem tahminiyle
 eksikliği kapatmayın. Gerçek verileri, model ve metrikleri değiştirmeyin.
+
+## Sentetik geliştirme modu
+
+Her yeni arayüz oturumu gerçek sonuçlarla açılır. Eski MOCK seçimi
+Geliştirici modu altında isteğe bağlıdır. Sentetik teslim yolları bağlı
+değilse açıklama gösterilir; gerçek sonuçlar MOCK yerine kullanılmaz.

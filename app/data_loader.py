@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 
 def load_csv(file_path):
@@ -178,7 +179,13 @@ def load_image(file_path, data_root="."):
     if not path.is_file():
         raise FileNotFoundError(f"Görüntü bulunamadı: {path}")
 
-    image = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    # Windows OpenCV imread may fail on non-ASCII absolute paths. Read bytes
+    # with Python and decode the exact same source image in memory.
+    try:
+        payload = np.frombuffer(path.read_bytes(), dtype=np.uint8)
+        image = cv2.imdecode(payload, cv2.IMREAD_UNCHANGED) if payload.size else None
+    except cv2.error as error:
+        raise ValueError(f"Görüntü okunamadı: {path}") from error
 
     if image is None:
         raise ValueError(f"Görüntü okunamadı: {path}")

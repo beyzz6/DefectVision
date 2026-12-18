@@ -774,8 +774,10 @@ def main():
     original_settings = json.dumps(settings, sort_keys=True, ensure_ascii=False)
     st.sidebar.title("Deney paneli")
     page = st.sidebar.radio("Bölümler", PAGES, index=PAGES.index(settings.get("last_page")) if settings.get("last_page") in PAGES else 0)
-    mock = st.sidebar.radio("Veri modu", ["Gerçek sonuçlar","MOCK"],
-                            index=1 if settings.get("last_mode") == "MOCK" else 0) == "MOCK"
+    # MOCK is a development-only opt-in; every new presentation session starts real.
+    with st.sidebar.expander("Geliştirici modu", expanded=False):
+        mock = st.checkbox("Sentetik test (MOCK)", value=False, key="developer_mock_mode")
+        st.caption("Yalnız geliştirme ve dosya sözleşmesi testleri içindir. Sunumda gerçek deney sonuçları kullanılır.")
     cond = settings.get("last_condition", "clean")
     condition = st.sidebar.selectbox("Deney koşulu", list(CONDITIONS),
                                      index=list(CONDITIONS).index(cond) if cond in CONDITIONS else 0,
@@ -812,6 +814,12 @@ def main():
         save_settings(settings)
     if mock:
         st.warning("MOCK — sentetik test verileri, gerçek deney sonucu değildir.")
+        if not any(paths.get(field) and full_path(paths[field]).is_file()
+                   for field in ("manifest_path", "summary_path")):
+            st.info("Bu bilgisayarda sentetik demo dosyaları bağlı değil. "
+                    "Gelişmiş ayarlardan MOCK manifest/summary yollarını tanımlayın veya "
+                    "Geliştirici modu içindeki MOCK seçimini kapatarak gerçek sonuçlara dönün.")
+            return
     rows = summary_source(paths, mock) if page in ("Genel bakış","Performans","Dayanıklılık") else []
     if page == "Genel bakış":
         overview(rows, mock, settings, defaults)

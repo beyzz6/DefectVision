@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 
 from app.configure_ui import (FileIndex, bind_profiles, digest, extract_archive,
-                              write_settings, rel_member, EVIDENCE)
+                              write_settings, rel_member, EVIDENCE, verify_visual_inputs)
 from app.presentation_data import METHOD_RUNS, ROBUST_CONDITIONS, STAGE_ORDER
 
 
@@ -40,12 +40,12 @@ def stages(root, ids, evidence=False):
     for i in ids[:3]:
         for stage in STAGE_ORDER:
             path = "stages/" + i + "_" + stage + ".png"
-            put(root / path, b"fixture")
+            put(root / path, root.name + "/" + path)
             rows.append(dict(sample_id=i, stage=stage, path=path))
     index = csv_file(root / "stages/stage_index.csv", rows)
     if evidence:
         for name in EVIDENCE:
-            put(root / name, "<svg/>")
+            put(root / name, "<svg></svg>")
     return index, rows
 
 
@@ -61,7 +61,7 @@ class PortableUI(unittest.TestCase):
 
             def manifest_row(i, split, prefix=""):
                 return dict(sample_id=i, split=split, reference_path=prefix + i + "_ref.png",
-                            test_path=prefix + i + "_test.png")
+                            test_path=prefix + i + "_test.png", width=640, height=640)
 
             mf = csv_file(art / "metadata/manifest.csv", [
                 manifest_row(i, "test" if n < 500 else "train") for n, i in enumerate(ids)])
@@ -123,6 +123,30 @@ class PortableUI(unittest.TestCase):
             index = FileIndex([art, root / "data"])
             profiles = bind_profiles(root, reports, index)
             self.assertEqual(len(profiles), 6)
+            # Inject a stub decoder to test complete visual traversal without
+            # requiring OpenCV on the test runner; Windows uses the UI reader.
+            class Decoded:
+                shape = (640, 640, 3)
+                dtype = "uint8"
+            def reader(path):
+                self.assertTrue(path.is_file())
+                return Decoded()
+            def draw(image, predictions, method, **kwargs):
+                self.assertIn(method, ("classical", "yolo"))
+                return image
+            raster_count, svg_count, overlay_count = verify_visual_inputs(
+                root, profiles, reader=reader, draw=draw)
+            self.assertEqual(raster_count, 1360)
+            self.assertEqual(svg_count, 4)
+            self.assertEqual(overlay_count, 16)
+            for condition in ROBUST_CONDITIONS:
+                self.assertIn("robustness-K3-closing-" + condition.replace("_", "-") + "-v1",
+                              profiles["real_" + condition]["stage_root"])
+            def invalid_reader(path):
+                return type("WrongSize", (), {"shape": (10, 10, 3), "dtype": "uint8"})()
+            with self.assertRaisesRegex(ValueError, "boyut"):
+                verify_visual_inputs(root, profiles, reader=invalid_reader, draw=draw)
+
             self.assertIn("clean-test-K1-v1", profiles["real_clean_K1"]["classical_path"])
             self.assertIn("clean-test-K2-v1", profiles["real_clean_K2"]["classical_path"])
             self.assertEqual(profiles["real_clean"]["data_root"], "data/PCBData")
