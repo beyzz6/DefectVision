@@ -120,9 +120,9 @@ bölümü ve tekrar çalıştırma açıklamaları hazırdır.
 
 Klasik temiz testin üç koşusu ve klasik CPU'nun 270 ham kaydı artık doğrulandı;
 sonuçlar `reports/results/data_evaluation/isil_report.md` içine işlendi.
-Klasik hata inceleme ID'leri ve iki bağımsız görsel inceleme hazır; Beyza'nın
-ortak son yorumu bekleniyor. Yalnız dış teslimlere bağlı kısımlar açık:
-ortak son hata yorumunun rapora eklenmesi. YOLO test/model kontrolü,
+Klasik hata inceleme ID'leri, seçili bağımsız inceleme ve Beyza'nın AI destekli
+son iki TP/bir FP/bir FN yorumu kaydedildi. Ortak hata analizi kapandı.
+Işıl'ın kişisel PRD'sinde ana veri/sonuç bağımlılığı kalmadı. YOLO test/model kontrolü,
 dayanıklılık sonuç doğrulaması ve YOLO CPU ile ortak hız karşılaştırması
 tamamlandı. Bu liste proje bitti anlamına
 gelmez. Native Windows tam-suite cevabı ek takip olarak durur. CPU OS sürümü
@@ -131,8 +131,10 @@ Nisanur'un gerçek model baytlarının SHA256'sı da doğrulandı.
 
 Ortak CPU karşılaştırması `reports/results/data_evaluation/cpu_comparison_2026-12-18.*`
 altındadır. YOLO'nun 90 ham çağrısı ve klasik yöntemlerin 270 çağrısı
-aynı 30-ID sırası/protokol üzerinden doğrulandı. Kalan ana kapı Beyza'nın
-iki TP, bir FP ve bir FN için son görsel yorumudur.
+aynı 30-ID sırası/protokol üzerinden doğrulandı. Son ortak yorumun kapanışı
+`reports/results/data_evaluation/final_joint_error_analysis_2026-12-18.*`
+altındadır. Kesin nedensellik veya yeni bağımsız uzman onayı iddiası yoktur;
+config/GT/test sonuçları aynı kaldı.
 
 ## Gelen klasik temiz testi tekrar değerlendirme
 

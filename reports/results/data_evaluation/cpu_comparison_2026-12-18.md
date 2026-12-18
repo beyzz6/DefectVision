@@ -47,5 +47,7 @@ Testte YOLO F1=%93,8652, K3-Closing F1=%0,4518 idi. Ölçülen daha düşük kla
 gecikme tespit başarısıyla birlikte sunulmalıdır; hız sonucu yeni yöntem seçimi
 veya parametre ayarı yapmak için kullanılmadı.
 
-Ortak CPU değerlendirmesi kapandı. Beyza'nın iki TP, bir FP ve bir FN görseline
-ilişkin son yorumu geldiğinde ortak hata incelemesi ve rapor kapanışı tamamlanır.
+Ortak CPU değerlendirmesi kapandı. Beyza'nın iki TP, bir FP ve bir FN örneğine
+ilişkin AI destekli son yorumu da alınıp sayısal kayıtlarla eşleştirildi;
+ortak hata incelemesi ve kişisel rapor kapanışı tamamlandı. Kayıt:
+`final_joint_error_analysis_2026-12-18.*`.

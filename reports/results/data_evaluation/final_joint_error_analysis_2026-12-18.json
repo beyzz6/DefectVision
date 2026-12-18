@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-18",
+  "status": "closed",
+  "scope": "Joint classical error-analysis gate for personal PRD 01; not overall project acceptance",
+  "method": "K3-Closing",
+  "source_owner": "Beyza Ayan",
+  "source_channel": "Owner message forwarded by the user in this conversation",
+  "visual_review_basis": "AI-assisted owner commentary plus earlier selected-case views and independent numerical checks",
+  "new_unassisted_human_visual_review_claimed": false,
+  "owner_observations": [
+    "90100059 TP: iletkenler arasındaki bağlantı; IoU 0,524949.",
+    "90100009 TP: iletken kopukluğu; IoU 0,560928.",
+    "90100059 FP: iletken konturları boyunca yoğun fark tepkileri; Closing sonrasında bazı bölgeler birleşiyor; seçilen tahmin GT ile kesişmiyor.",
+    "90100010 FN: kusur sinyali korunuyor, tahmin kutusu GT’den küçük; IoU 0,398922 ile ana eşikte eşleşmiyor."
+  ],
+  "independent_pairs": [
+    {
+      "sample_id": "group90100/90100059",
+      "classification_at_iou_050": "TP",
+      "reported_iou": 0.524949,
+      "independent_iou": 0.5249487354750513,
+      "gt_index_zero_based": 1,
+      "prediction_index_zero_based": 181,
+      "gt_class_id": 1,
+      "matched_at_main": true,
+      "matched_at_secondary": true,
+      "gt_area_px2": 1056,
+      "prediction_area_px2": 1175
+    },
+    {
+      "sample_id": "group90100/90100009",
+      "classification_at_iou_050": "TP",
+      "reported_iou": 0.560928,
+      "independent_iou": 0.5609284332688588,
+      "gt_index_zero_based": 12,
+      "prediction_index_zero_based": 147,
+      "gt_class_id": 0,
+      "matched_at_main": true,
+      "matched_at_secondary": true,
+      "gt_area_px2": 1290,
+      "prediction_area_px2": 1131
+    },
+    {
+      "sample_id": "group90100/90100010",
+      "classification_at_iou_050": "FN",
+      "reported_iou": 0.398922,
+      "independent_iou": 0.39892183288409705,
+      "gt_index_zero_based": 7,
+      "prediction_index_zero_based": 65,
+      "gt_class_id": 4,
+      "matched_at_main": false,
+      "matched_at_secondary": true,
+      "gt_area_px2": 1855,
+      "prediction_area_px2": 740
+    }
+  ],
+  "fp_observation": {
+    "sample_id": "group90100/90100059",
+    "classification_at_iou_050": "FP",
+    "image_fp_total": 602,
+    "image_fp_without_gt_intersection": 583,
+    "exact_selected_prediction_index_provided": false,
+    "independent_verification_scope": "The owner did not give the selected FP coordinates; the 583 zero-intersection FPs corroborate the per-image pattern, not the identity of her selected rectangle."
+  },
+  "interpretation": [
+    "Conductor contour differences and possible alignment sensitivity are limitations/hypotheses, not isolated physical causes.",
+    "Morphological merging is an AI-assisted visual observation reported by the method owner.",
+    "The selected FN prediction area is smaller than GT; inadequate IoU is numerically demonstrated.",
+    "Three reported IoUs agree at six decimals; two TPs match at the main threshold and the selected FN matches at the secondary threshold."
+  ],
+  "causal_proof_claimed": false,
+  "source_gt_or_config_changed": false,
+  "test_metrics_changed": false,
+  "test_based_parameter_selection": false,
+  "main_data_dependencies_pending": [],
+  "remaining_platform_follow_up": "Native Windows full-suite response remains an extra platform check; Linux full suite was already recorded as passing."
+}
