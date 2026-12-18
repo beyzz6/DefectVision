@@ -1,0 +1,7 @@
+kind,condition,status,n_images,n_gt,n_prediction_records,n_predicted_boxes,n_errors,full_image_boxes_outside_roi
+yolo,clean_subset,ready_for_owner_roi_evaluation,50,300,50,299,0,2
+yolo,shift3,ready_for_owner_roi_evaluation,50,300,50,297,0,3
+yolo,brightness80,ready_for_owner_roi_evaluation,50,300,50,300,0,2
+classical,clean_subset,ready_for_owner_roi_evaluation,50,300,50,7232,0,0
+classical,shift3,ready_for_owner_roi_evaluation,50,300,50,2152,0,0
+classical,brightness80,ready_for_owner_roi_evaluation,50,300,50,367,0,0

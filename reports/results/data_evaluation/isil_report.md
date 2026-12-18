@@ -154,9 +154,11 @@ tamamlanmalıdır. YOLO ölçümü henüz gelmediğinden hız üstünlüğü idd
   kutu sayısı 519 fazladır. Kaynak etiketler değiştirilmedi; karşılaştırma
   kaydı veri audit'inde korunmuştur.
 - Görsel inceleme 12 geliştirme çiftine dayanır; test başarısı çıkarımı değildir.
-- YOLO validation paketinde model kimliği metadata üzerinden doğrulandı;
-  ağırlık baytları bağımsız doğrulanmadı. Gerçek YOLO testinde ağırlık dosyası
-  ve dondurulmuş hash kontrolü zorunludur. Sınıflı mAP yeniden hesaplanmadı.
+- YOLO validation paketinin ilk kontrolünde model kimliği yalnız metadata
+  üzerinden doğrulandı. 18 Aralık'ta teslim edilen gerçek `best.pt` dosyasının
+  bayt SHA256'sı da dondurulmuş kimlikle eşleştirildi:
+  `7ebc5ac651821f48301a53a67fee6da1a65c49f11738dd593dd43fef8955242a`.
+  Model yüklenmedi veya yeniden eğitilmedi; sınıflı mAP yeniden hesaplanmadı.
 - Dayanıklılık girdileri doğrulandı: aynı 50 resmî test örneğinde üç koşul,
   koşul başına 300 GT. ROI uygunluğu nedeniyle 500 adayın 462'si seçilebilir,
   38'i dışarıdadır. Bu seçim sınır kusurlarına genellemeyi sınırlar. 150 koşul
@@ -173,13 +175,28 @@ Kanıtlar: bu dizindeki `test_delivery_2026-12-18.json`,
 `k1_validation_2026-12-17.*`, `classical_followup_2026-12-18.*`,
 `yolo_validation_2026-12-17.*`, `robustness_inputs_2026-12-18.json`,
 `classical_clean_test_2026-12-18.*`, `classical_cpu_check_2026-12-18.*`.
+Güncel dayanıklılık kabulü: `robustness_delivery_check_2026-12-18.*` ve
+`robustness_posix_inputs_2026-12-18.json`.
 Komutlar ve paket bağlantıları: `docs/evaluation_setup.md`,
 `docs/test_data_delivery.md`. Nihai teslim kabulü:
 `docs/final_evaluation_handoff.md`.
 
 ## Sonuçlar gelince tamamlanacak rapor parçaları
 
-YOLO'nun 500 test örneği sonuçları ve bağımsız ağırlık kontrolü, Beyza ile
+YOLO'nun 500 test örneği sonuçları, Beyza ile
 ortak son test hata yorumu, üç dayanıklılık koşulunun eşleştirilmiş sonuç
 kontrolü ve YOLO CPU ölçümünü içeren ortak hız tablosu beklemededir.
 Bu alanlara validation veya mock sonuçları aktarılmadı.
+
+## Dayanıklılık tesliminin güncel kabulü
+
+Nisanur ve Beyza'nın üçer koşusu, toplam 300 tahmin satırı, bağımsız ön
+kontrolden geçti. Her koşul aynı 50 resmî test ID'si ve 300 GT kutusuna sahip;
+eksik/hatalı kayıt yok. Config/manifest/GT/model kilitleri uyumlu. Klasik
+config clean frozen config'ten yalnız önceden kararlaştırılan ROI ile ayrılır.
+ROI sonrası başarı metriğini Elif kendi koşucusuyla üretecektir; Işıl bu
+kontrolde tahmin kırpması veya puanlama yapmadı.
+
+Yeni POSIX arşivdeki 259 içerik dosyası önceki paketle aynıdır; tam
+kaynak/piksel/GT denetimi `passed` verdi. Eski ZIP'in paketleme uyarısı
+kapanmıştır. Ana manifest ve GT hash'leri değişmedi.
