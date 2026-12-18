@@ -107,7 +107,7 @@
     "manifest_status": "available",
     "ground_truth_status": "available"
   },
-  "pending": "Beyza confirms/finalizes the classical config; owners execute test and CPU runs",
+  "pending": "Official test / robustness predictions and common CPU measurement records from Beyza and Nisanur",
   "test_inference_or_scoring_performed": false,
   "drive_delivery": [
     {
@@ -138,5 +138,6 @@
       "bytes": "600",
       "md5": "96a28b6c340ecc8b1030968b0d5c12e6"
     }
-  ]
+  ],
+  "classical_owner_freeze": "Verified in feature/classical-final-config at 8c0f54dfdadeac08cc746fc5d715343b17f7a4b7; not merged into develop at audit time"
 }

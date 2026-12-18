@@ -147,8 +147,10 @@ Girdiler: özgün ZIP, onaylı manifest/GT ve bunların teslim SHA256 değerleri
 ZIP, `summary.csv`, `SHA256SUMS.txt` ve her deney için `predictions.jsonl`,
 `errors.jsonl`, `run_meta.json`, `config.json` içerir. Bütün payload hash'leri,
 dokuz kombinasyon ve diğer ayarların sabitliği kontrol edilir. Çözülmüş her
-config, `configs/classic.json` referansıyla threshold/min_area dışında aynı
-olmalıdır. Referans ileride değişirse özgün sürümü `--reference-config` ile verin.
+config, K1 referansıyla threshold/min_area dışında aynı olmalıdır. Varsa
+`configs/classical/K1.json` tercih edilir; yoksa eski `configs/classic.json`
+kullanılır. Böylece kök config K3'e döndüğünde K1 tekrar değerlendirmesi
+etkilenmez. Başka özgün sürüm `--reference-config` ile verilebilir.
 
 Örnek yolları kendi indirme/teslim konumlarınıza uyarlayın:
 
@@ -172,3 +174,24 @@ Bu kayıt protokolün en iyi adayını Beyza'ya bildirir; onun config dosyasın�
 değiştirmez ve parametreleri onun adına dondurmaz. Sonraki K2,
 K3-Opening/K3-Closing çıkarımları Beyza'nın kapsamındadır. Test değerlendirilmez;
 batch süreleri ortak CPU benchmark olarak sunulmaz.
+
+## Dayanıklılık girdilerinin bağımsız doğrulanması
+
+`src.evaluation.robustness_inputs`, Elif'in paketini salt okunur olarak, tam
+donmuş manifest/GT ve kaynak DeepPCB arşiviyle karşılaştırır. Tüm girişler
+beklenen SHA256'larla kilitlenir. Resmî test üyeliği, 50 ortak ID, seed 42
+seçimi, ROI uygunluğu, koşul metadata'sı, kaynak referans/anotasyon baytları,
+150 dönüştürülmüş görüntünün pikselleri ve koşul GT'si doğrulanır. Hiçbir
+adaptör, kaynak ZIP veya GT değiştirilmez; tahmin ve başarı metriği üretilmez.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.evaluation.robustness_inputs --archive artifacts/robustness/DefectVision_robustness_test_2c9c2feb.zip --archive-sha256 c3854d7f841bec7011f8bec5adc7eabb76df1b5f9650e345d1391594e7306cc1 --manifest artifacts/data/manifest.csv --manifest-sha256 594eacf92f2c60a4aedfbba9342122ee6dc0bf09b13870b94e7623cf46f6b0f0 --ground-truth artifacts/data/ground_truth.jsonl --ground-truth-sha256 79efe83a6259b7108a3830121f8ca2b5ad0b83ec4cbfd75a4cda4401577a65b9 --source-archive data/raw/DeepPCB.zip --source-archive-sha256 e2380725de34ad8e897a51d83a6ced863c95f1c0d2ed25ac9e810903840c9cd4 --report artifacts/evaluation/robustness-input-check-v1.json
+```
+
+Paket kökündeki manifest yolları göreli POSIX olmalıdır. ZIP üye adlarında
+Windows ters eğik çizgileri bulunursa kontrol bunları yalnız okuma sırasında
+bellekte eşler ve `passed_with_warning` kaydeder. Bu durum arşivi düzeltmez:
+Python/Linux doğrudan çıkarımında dizinler beklenen biçimde oluşmayabilir.
+Elif ZIP üye adlarını `/` ile yeniden paketlemelidir; içerik baytları korunur.
+Kaynak anotasyonlar özgündür; puanlama her koşulun `ground_truth.jsonl`
+dosyasını kullanmalıdır. ROI tahmin kırpması Elif'in koşucusunda kalır.

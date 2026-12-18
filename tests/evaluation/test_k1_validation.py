@@ -12,6 +12,7 @@ from pathlib import Path
 from src.evaluation.evaluate import digest
 from src.evaluation.k1_validation import (
     CANDIDATES, REFERENCE_CONFIG, extract_verified, rank_candidates, run_validation, selection_key,
+    reference_config_path,
 )
 
 
@@ -22,6 +23,16 @@ def count_row(candidate, tp=0, fp=0, fn=2):
 
 
 class ExactRankingTests(unittest.TestCase):
+    def test_frozen_k1_is_preferred_when_default_classic_becomes_k3(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            legacy = root / "configs/classic.json"
+            legacy.parent.mkdir(); legacy.write_text('{"variant":"K3"}')
+            self.assertEqual(reference_config_path(root), legacy)
+            frozen = root / "configs/classical/K1.json"
+            frozen.parent.mkdir(); frozen.write_text('{"variant":"K1"}')
+            self.assertEqual(reference_config_path(root), frozen)
+
     def test_float_rounding_cannot_override_exact_counts(self):
         size = 10 ** 20
         rows = [count_row(c, fn=size) for c in CANDIDATES]
