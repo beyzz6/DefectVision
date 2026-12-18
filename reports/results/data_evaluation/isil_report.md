@@ -3,7 +3,8 @@
 Zeynep Işıl Pelit · 18 Aralık 2026 · Kişisel PRD 01 §3 ve §6.
 Bu bölüm doğrulanmış veri, validation, iki yöntemin temiz test ve dayanıklılık
 sonuçlarını içerir. İki yöntemin ortak cihazdaki CPU kayıtları ve hız
-karşılaştırması da doğrulandı. Beyza'nın ortak son görsel yorumu bekleniyor.
+karşılaştırması da doğrulandı. Beyza'nın AI destekli son görsel yorumu
+sayısal kayıtlarla eşleştirildi; kişisel PRD kapsamındaki rapor tamamlandı.
 
 ## Veri kaynağı ve ayrım
 
@@ -128,8 +129,9 @@ fark görüntüsü iletken kenarlarını izliyor. `group90100/90100009` örneği
 TP=1, FP=218, FN=12; GT'ye temas eden bazı kutular gerekli IoU'yu sağlamıyor.
 Bu iki örneğin genel görünümü incelendi, sayısal tanılar ve görseller teslim
 paketine eklendi. Tüm FP'lerin etiketsiz gerçek kusur olduğu veya tüm hataların
-tek bir nedenden kaynaklandığı iddia edilmez. Beyza ile ortak son görsel
-yorum henüz beklenmektedir; kaynak GT ve yöntem ayarları değişmedi.
+tek bir nedenden kaynaklandığı iddia edilmez. Beyza'nın AI destekli iki TP,
+bir FP ve bir FN yorumu alındı; üç IoU, eşleştirme kararları ve sayım örüntüsü
+doğrulandı. Ortak son yorum kapatıldı; kaynak GT ve yöntem ayarları değişmedi.
 
 ## Ortak CPU ölçüm kayıtlarının kontrolü
 
@@ -210,10 +212,21 @@ Komutlar ve paket bağlantıları: `docs/evaluation_setup.md`,
 `docs/test_data_delivery.md`. Nihai teslim kabulü:
 `docs/final_evaluation_handoff.md`.
 
-## Kalan rapor parçaları
+## Ortak hata analizi kapanışı
 
-Beyza'nın iki TP, bir FP ve bir FN örneğine ilişkin ortak son test hata yorumu
-beklemededir. Temiz test, dayanıklılık ve ortak CPU bölümleri tamamlandı.
+Beyza'nın iki TP, bir FP ve bir FN örneğine ilişkin AI destekli son test
+yorumları kaydedildi. TP IoU'ları 0,5249487355 ve 0,5609284333; seçilen FN
+IoU'su 0,3989218329. Son çift ana eşikte eşleşmiyor, ek >0,33 eşiğinde
+eşleşiyor; GT alanı 1.855 px², tahmin alanı 740 px². FP sahibinin seçtiği
+gözlem olarak korunur; görüntüde 602 FP'nin 583'ünün GT ile kesişmediği
+bağımsız doğrulandı. Seçilmiş FP'nin koordinatı mesajda verilmediğinden
+tek dikdörtgenin kimliği ayrıca doğrulanmış sayılmaz.
+
+Kontur farkları, olası hizalama hassasiyeti, morfolojik birleşme ve yetersiz
+kutu örtüşmesi sınırlılık olarak kaydedildi; kesin fiziksel neden veya
+yeni, AI'dan bağımsız uzman görsel onayı iddia edilmez.
+Kapanış kanıtı `final_joint_error_analysis_2026-12-18.*` dosyalarındadır.
+Temiz test, dayanıklılık, ortak CPU ve kişisel rapor bölümleri tamamlandı.
 Ham kayıtların doğrulandığı CPU tablosuna pilot/test detect süreleri veya
 mock sonuçlar aktarılmadı.
 

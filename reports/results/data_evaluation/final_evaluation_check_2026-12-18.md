@@ -72,8 +72,9 @@ gecikme gösterdi; tespit F1 farkıyla birlikte raporlanır. FPS gecikmeden
 türetilir, okuma/model yükleme dahil uçtan uca video hızı değildir. Test ve
 dayanıklılık detect-only süreleri bu tabloya karıştırılmadı. Son YOLO kaydı
 OS sürümünü sağladı. Kaynak doğrulamalar ve ortam/güç profili sınırları
-`cpu_comparison_2026-12-18.md` içindedir. Ana bekleyen kapı Beyza'nın iki TP,
-bir FP ve bir FN örneğine ilişkin ortak son görsel yorumudur.
+`cpu_comparison_2026-12-18.md` içindedir. Beyza'nın iki TP, bir FP ve bir FN
+örneğine ilişkin AI destekli son yorumu da doğrulanıp kaydedildi. Ortak
+inceleme kapandı; `final_joint_error_analysis_2026-12-18.*` ayrıntıyı içerir.
 
 Güncel develop'un temiz kopyasında kökten `python -m pytest -q`: Linux/Python
 3.12.16 üzerinde 723 test ve 116 alt test geçti. Bu çalışma kod değiştirmedi;
