@@ -1,0 +1,31 @@
+{
+  "collected_after_benchmark": true,
+  "observed_at": "2026-12-18T19:26:04.8641419+03:00",
+  "source": "Get-CimInstance Win32_OperatingSystem",
+  "Caption": "Microsoft Windows 11 Home Single Language",
+  "Version": "10.0.26300",
+  "BuildNumber": "26300",
+  "power_profile_rechecked": "Power Scheme GUID: 4f773360-0a09-44bd-a954-c40e57e69bd1  (ASUS Recommended)",
+  "benchmark_source": "reports/results/data_evaluation/classical_cpu_check_2026-12-18.json",
+  "recorded_at_benchmark": {
+    "cpu": "12th Gen Intel(R) Core(TM) i5-12500H",
+    "ram_bytes": 17179869184,
+    "python": "3.12.16",
+    "numpy": "1.26.4",
+    "opencv": "4.10.0",
+    "opencv_package": "4.10.0.84",
+    "environment": {
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1"
+    },
+    "power_scheme": "Power Scheme GUID: 4f773360-0a09-44bd-a954-c40e57e69bd1  (ASUS Recommended)",
+    "ids_sha256": "14c11e2888e5b8c434c0b715c2dee3bb08ed73f5026a405d6a6d31341b356ef1",
+    "commit": "a2bd96f56172e688a3b960b657224c5d6ef12cc9"
+  },
+  "opencv_threads": 1,
+  "batch_size": 1,
+  "warmup": 5,
+  "repeats": 3
+}
