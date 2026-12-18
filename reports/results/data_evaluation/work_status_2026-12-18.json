@@ -21,18 +21,21 @@
     "Classical CPU raw record check, 270 measurements",
     "Top FP/FN IDs and selected independent visual diagnostics",
     "Own report data/methods/validation/classical-test/CPU sections",
-    "Reproduction commands and final-delivery acceptance checklist"
+    "Reproduction commands and final-delivery acceptance checklist",
+    "Actual trained best.pt file SHA256 independently verified",
+    "POSIX robustness repack verified: 259 identical content files; warning closed",
+    "YOLO and K3 robustness deliveries accepted: 6 conditions, 300 prediction rows, no errors"
   ],
   "pending": [
     {
-      "task": "YOLO 500-ID clean test score and actual model/config hash check",
+      "task": "YOLO 500-ID clean test score",
       "owner": "Nisanur",
-      "required": "predictions.jsonl, errors.jsonl, run_meta.json, used config, actual trained model access and freeze record"
+      "required": "Clean test predictions/errors/run_meta/config and final freeze/decision records; actual best.pt bytes already hash-verified"
     },
     {
       "task": "Robustness result validation",
-      "owner": "Beyza + Nisanur + Elif",
-      "required": "K3-Closing and YOLO outputs for three paired conditions; Elif ROI evaluator outputs"
+      "owner": "Elif -> Işıl",
+      "required": "Elif ROI-clipped shared evaluator outputs for the six now-accepted deliveries; input predictions already received"
     },
     {
       "task": "Shared classical/YOLO CPU comparison",
@@ -59,8 +62,9 @@
     {
       "owner": "Elif",
       "item": "Source robustness ZIP uses backslash member names; portable repackage response",
-      "status": "response_pending",
-      "data_content_audit": "passed_with_warning"
+      "status": "closed",
+      "data_content_audit": "passed",
+      "evidence": "New POSIX archive f069686c6fce; 259 original content files identical; no backslash member names"
     }
   ],
   "verification": {

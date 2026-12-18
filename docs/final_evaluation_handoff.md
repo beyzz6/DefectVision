@@ -86,12 +86,13 @@ hash/config/model kilitlerini ve sayım tutarlılığını denetler. Kaynak anno
 dosyası yerine koşulun `ground_truth.jsonl` dosyası kullanılır. ROI işlemi
 Işıl tarafından ikinci kez uygulanmaz.
 
-Kaynak ZIP'in Windows üye adları nedeniyle taşınabilirlik uyarısı açıktır;
-manifest yolları POSIX'tir. ZIP'i sahibi Elif `/` üye adlarıyla yeniden
-paketlerse yeni arşiv SHA256'sı kaydedilir; içerik baytları aynı mı doğrulanır.
-PR #23 ham `orig_filename` kontrolünü işletim sistemlerinden bağımsız yaptı;
-bu düzeltme kaynak ZIP'i yeniden paketlemez. Eski inceleme raporları geçmiş
-anlık kayıt olarak korunur, son durumu temsil ettikleri varsayılmaz.
+Elif'in yeni POSIX arşivi doğrulandı; SHA256
+`f069686c6fce3f2cd2c57dc43509cd635084d36b8b1598ece73ab4436881ba07`.
+259 içerik dosyası öncekiyle aynıdır; tam kaynak/piksel/GT denetimi geçti,
+paketleme uyarısı kapandı. Eski inceleme raporları tarihsel kayıt olarak
+korunur. İki yöntemin üçer tahmin koşusu artık kabul edildi; ayrıntılar
+`reports/results/data_evaluation/robustness_delivery_check_2026-12-18.json`.
+Beklenen çıktı Elif'in ROI sonrası evaluator sonuçlarıdır.
 
 ## Ortak CPU ölçümleri
 
@@ -120,8 +121,9 @@ Klasik hata inceleme ID'leri ve iki bağımsız görsel inceleme hazır; Beyza'n
 ortak son yorumu bekleniyor. Yalnız dış teslimlere bağlı kısımlar açık:
 YOLO test/model kontrolü, dayanıklılık sonuçları, YOLO CPU ile ortak hız
 karşılaştırması ve bunların rapora eklenmesi. Bu liste proje bitti anlamına
-gelmez. Native Windows tam-suite cevabı, Elif'in ZIP paketleme cevabı ve CPU
-ortamının açık OS sürümü de takip edilir.
+gelmez. Native Windows tam-suite cevabı ve CPU ortamının açık OS sürümü
+de takip edilir. Elif'in ZIP paketleme uyarısı yeni POSIX teslimiyle kapandı;
+Nisanur'un gerçek model baytlarının SHA256'sı da doğrulandı.
 
 ## Gelen klasik temiz testi tekrar değerlendirme
 
