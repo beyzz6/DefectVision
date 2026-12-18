@@ -1,0 +1,105 @@
+{
+  "date": "2026-12-18",
+  "status": "passed",
+  "verification_scope": "Read-only record, byte-hash and metadata audit; no inference or timing rerun",
+  "measurements_source": "https://drive.google.com/file/d/1DufaB4RqMB2akuBa4OKTsdZ49EcsOLTs/view",
+  "run_meta_source": "https://drive.google.com/file/d/15A8pwSeY-GoJ_HDiyW_pm0fhu4kRzjTn/view",
+  "measurements_sha256": "72278a97ff846547e83219634c10efe2a6c43ff2b019158e9c4eb76a6333e625",
+  "run_meta_sha256": "986f8a9869d48b80592498aecec226e09efa746750b1f807d430fa881b137bad",
+  "ids_sha256": "14c11e2888e5b8c434c0b715c2dee3bb08ed73f5026a405d6a6d31341b356ef1",
+  "manifest_sha256": "594eacf92f2c60a4aedfbba9342122ee6dc0bf09b13870b94e7623cf46f6b0f0",
+  "id_map_sha256": "f5cddfa63c624a33b17900e7e7513b9c9c65fa4ba1d47cee4603ad563f1a6456",
+  "model_sha256": "7ebc5ac651821f48301a53a67fee6da1a65c49f11738dd593dd43fef8955242a",
+  "method_config_sha256": "28750d49eb94d2ebe7be7ce8b27b884f00548b1a80ebf543533f1c668d3d9180",
+  "image_hashes_checked": 30,
+  "id_and_repeat_order_checked": true,
+  "zero_failures": true,
+  "statistics": {
+    "mean_ms": 104.45690888888889,
+    "median_ms": 103.43295,
+    "min_ms": 93.9008,
+    "max_ms": 127.3789,
+    "std_ms": 6.7574583812693705,
+    "p95_ms": 117.78210999999999,
+    "fps": 9.573325600355481
+  },
+  "comparison": [
+    {
+      "method": "K1",
+      "n_images": 30,
+      "n_measurements": 90,
+      "mean_ms": 5.260317775860636,
+      "median_ms": 5.167899973457679,
+      "fps_from_mean": 190.10258364788444
+    },
+    {
+      "method": "K2",
+      "n_images": 30,
+      "n_measurements": 90,
+      "mean_ms": 6.030631111288029,
+      "median_ms": 5.992699967464432,
+      "fps_from_mean": 165.8201242202027
+    },
+    {
+      "method": "K3-Closing",
+      "n_images": 30,
+      "n_measurements": 90,
+      "mean_ms": 6.109630002821278,
+      "median_ms": 5.700800014892593,
+      "fps_from_mean": 163.67603267926606
+    },
+    {
+      "method": "YOLO11n",
+      "n_images": 30,
+      "n_measurements": 90,
+      "mean_ms": 104.45690888888889,
+      "median_ms": 103.43295,
+      "fps_from_mean": 9.573325600355481
+    }
+  ],
+  "yolo_mean_ms_divided_by_selected_classical_mean_ms": 17.097092432872895,
+  "shared_environment": {
+    "cpu": "12th Gen Intel(R) Core(TM) i5-12500H",
+    "ram_bytes": 17179869184,
+    "logical_cpus": 16,
+    "os_reported_by_yolo": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.16",
+    "numpy": "1.26.4",
+    "opencv": "4.10.0",
+    "torch_reported": "2.15.0+cpu",
+    "torchvision_reported": "0.29.2+cpu",
+    "ultralytics": "8.3.202",
+    "classical_power_profile_reported": "ASUS Recommended",
+    "yolo_power_profile_separately_recorded": false,
+    "classical_os_separately_recorded": false
+  },
+  "protocol": {
+    "threads": 1,
+    "batch": 1,
+    "warmup": 5,
+    "repeats": 3,
+    "image_count": 30,
+    "measured_calls_per_method": 90,
+    "image_order_identical": true,
+    "thread_states_verified": [
+      "initial",
+      "after_warmup",
+      "final"
+    ],
+    "exclude": [
+      "image reading",
+      "model loading"
+    ],
+    "include": [
+      "preprocessing",
+      "inference/detection",
+      "postprocessing"
+    ]
+  },
+  "fps_interpretation": "1000 / mean latency, not independently measured end-to-end video throughput",
+  "source_package_index_reported": "7cd0e0f0a0babd605d07cd7e8a9687f36986922b4204fa6fcc02484b85991e42",
+  "source_package_index_independently_verified": false,
+  "source_adapter_review": "Repository benchmark/inference implementation inspected; delivered package code itself was not supplied with these two files.",
+  "environment_comparison": "CPU, RAM, Python, OpenCV, NumPy and thread environment match the prior classical delivery. OS comes from YOLO metadata and same-device owner declaration; power profile comes from the classical environment record.",
+  "new_parameter_selection": false
+}

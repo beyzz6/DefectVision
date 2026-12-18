@@ -8,8 +8,9 @@ edildi. Son sayısal durum ve açık bağımlılıklar
 `reports/results/data_evaluation/work_status_2026-12-18.json` ve
 `docs/final_evaluation_handoff.md` dosyalarındadır. Klasik üç temiz test ve
 CPU ham kayıt kontrolleri tamamlandı. YOLO 500-ID test ve Elif'in dayanıklılık
-sonuçları da bağımsız doğrulandı; YOLO ortak CPU ölçümleri ve ortak son hata
-yorumu bekleniyor. Güncel özet `final_evaluation_check_2026-12-18.md`
+sonuçları da bağımsız doğrulandı. YOLO ortak CPU ölçümleri geldi; 90 ham çağrı
+ve ortak hız tablosu doğrulandı. Yalnız ortak son görsel hata yorumu bekleniyor.
+Güncel özet `final_evaluation_check_2026-12-18.md`
 dosyasında, `reports/results/data_evaluation` altındadır.
 
 ## Validation verisi
