@@ -165,7 +165,7 @@ Kutular orijinal koordinatlarda yarı açık xyxy biçimindedir. Geçerli boş t
 
 Çok sayıda yanlış alarm precision değerini düşürdü. GT kutularının büyük kısmı da eşleşmedi. K3 için ek eşikte F1 %2,2490 oldu. Kutu geometrisi bu farkın bir bölümünü açıklayabilir. Kenar kaymaları, parlaklık değişimleri ve bileşen birleşmeleri olası mekanizmalardır. Bu kayıtlarla her hatanın nedeni kesinleştirilemez.
 
-**K3 görsel incelemesi.** `group90100` içinde 90100059 bağlantısı ve 90100009 kopukluğu sırasıyla 0,524949 ve 0,560928 IoU ile eşleşti. İlk görüntüde 602 FP'nin 583'ü GT ile kesişmiyor. Seçilen FP iletken konturunu izliyor. 90100010'da maske sinyali koruduğu halde bağlam kutusu küçük kaldı (0,398922). Bu kutu ana eşikte TP sayılmadı. [İnceleme](../../reports/results/classic/error_review.csv) AI desteklidir, insan onayı bekler.
+**K3 görsel incelemesi.** `group90100` içinde 90100059 bağlantısı ve 90100009 kopukluğu sırasıyla 0,524949 ve 0,560928 IoU ile eşleşti. İlk görüntüde 602 FP'nin 583'ü GT ile kesişmiyor. Seçilen FP iletken konturunu izliyor. 90100010'da maske sinyali koruduğu halde bağlam kutusu küçük kaldı (0,398922). Bu kutu ana eşikte TP sayılmadı. [İnceleme](../../reports/results/classic/error_review.csv) AI desteklidir. Bağımsız insan incelemesi iddia edilmiyor.
 
 **Dayanıklılık.** Elif'in aynı 50 ID ve 300 GT içeren üç manifesti kullanıldı. K3-Closing ve ROI sabitti. Temiz alt küme, (3,3) kaydırma ve 0,8 parlaklık için ana TP sayıları sırasıyla 18, 6 ve 0 oldu. Her birinde kırpma sayısı sıfırdı. Bu sayı maskeleme etkisini ölçmez. Her koşuda üç ID için 15 PNG ve aşama indeksi teslim paketindedir.
 
@@ -183,7 +183,7 @@ Windows sürümü ölçümden sonra sorgulandı. `cpu_environment_supplement.jso
 
 ## Pilot ve nihai inceleme
 
-[Ekip durum kaydı](../../reports/results/data_evaluation/work_status_2026-12-18.json) 12 çiftlik pilot incelemesinin kaynak etiketleri korunarak kapandığını doğruluyor. Özgün pilot gözlemleri ve işaretleri korundu. Nihai testteki iki TP, bir FP ve bir FN için Beyza’nın kişisel yorumu ve ardından Işıl’ın ortak kapanış eki bekleniyor.
+[Ekip durum kaydı](../../reports/results/data_evaluation/work_status_2026-12-18.json) 12 çiftlik pilot incelemesinin kaynak etiketleri korunarak kapandığını doğruluyor. Özgün pilot gözlemleri ve işaretleri korundu. Işıl, Beyza’nın AI destekli yorumlarını ve sayısal kontrolleri [18 Aralık tarihli kapanış kaydında](../../reports/results/data_evaluation/final_joint_error_analysis_2026-12-18.md) belgeleyerek iki TP, bir FP ve bir FN için ortak hata analizini tamamladı.
 
 ## Tek koşuyu yeniden üretme
 
