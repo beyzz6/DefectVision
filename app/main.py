@@ -97,6 +97,14 @@ CSS = """
     color: #ffffff;
 }
 
+/* Dark sidebar: override the light-page caption color. */
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p,
+[data-testid="stSidebar"] [data-testid="stExpander"] summary p,
+[data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stMarkdownContainer"] p {
+    color: #e2e8f0 !important;
+}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary { color: #f1f5f9 !important; }
+[data-testid="stSidebar"] [data-testid="stTextInput"] input { color: #102238; background: #f8fafc; }
 </style>
 <div class="dv-header"><h1>DefectVision</h1>
 <p>PCB kusur tespiti · Klasik görüntü işleme ve YOLO11n · Kayıtlı deney sonuçları</p></div>
@@ -727,15 +735,11 @@ def error_page(mock, defaults, settings):
         "04_FN_90100010.svg",
     ]
 
-    evidence_root = (
-        ROOT / "artifacts/clean_test/classical_stages"
-        / "artifacts/classic/final_test_evidence"
-    )
-
-    evidence_file = evidence_root / evidence_names[choice]
+    evidence_root = bundle["stage_root"]
+    evidence_file = evidence_root / evidence_names[choice] if evidence_root is not None else None
 
     with st.expander("Kayıtlı Hata Analizi Kanıtı", expanded=True):
-        if evidence_file.is_file():
+        if evidence_file is not None and evidence_file.is_file():
             try:
                 svg = evidence_file.read_text(encoding="utf-8-sig")
                 svg = svg[svg.index("<svg"):svg.rindex("</svg>") + 6]
