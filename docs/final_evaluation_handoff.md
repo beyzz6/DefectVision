@@ -127,7 +127,7 @@ Nisanur'un gerçek model baytlarının SHA256'sı da doğrulandı.
 
 ## Gelen klasik temiz testi tekrar değerlendirme
 
-`src.evaluation.classical_test` yalnız bu üç koşuluk teslim biçimini kabul
+`src.evaluation.classical_test_evaluation` yalnız bu üç koşuluk teslim biçimini kabul
 eder. Bütün koşuların 500-ID ön kontrolü geçmeden hiçbirini skorlamaz;
 kaynak dosyaları korur, yeni çıktı dizini ister. `--freeze-record` Beyza'nın
 dondurma JSON'u, `--detector-file` batch commit'indeki detector dosyasının
@@ -136,7 +136,7 @@ salt okunur kopyasıdır. Detector kodu çalıştırılmaz; Git blob hash'i doğ
 ayrıca dondurma kaydıyla eşleştirildi; metadata tek başına çalışma kanıtı sayılmaz.
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.evaluation.classical_test --archive artifacts/incoming/beyza_classical_clean_test_3runs_v1.zip --archive-sha256 fd76510de7c9d1b19f42f197ad05bf4b0b226a8b7820c2ce002d3b2a84213e0d --manifest artifacts/data/manifest.csv --manifest-sha256 594eacf92f2c60a4aedfbba9342122ee6dc0bf09b13870b94e7623cf46f6b0f0 --ground-truth artifacts/data/ground_truth.jsonl --ground-truth-sha256 79efe83a6259b7108a3830121f8ca2b5ad0b83ec4cbfd75a4cda4401577a65b9 --freeze-record reports/results/classic/config_freeze.json --detector-file src/classical/detector.py --prediction-code-sha a2bd96f56172e688a3b960b657224c5d6ef12cc9 --output-root artifacts/evaluation/classical-clean-test-replay-v1
+.\.venv\Scripts\python.exe -m src.evaluation.classical_test_evaluation --archive artifacts/incoming/beyza_classical_clean_test_3runs_v1.zip --archive-sha256 fd76510de7c9d1b19f42f197ad05bf4b0b226a8b7820c2ce002d3b2a84213e0d --manifest artifacts/data/manifest.csv --manifest-sha256 594eacf92f2c60a4aedfbba9342122ee6dc0bf09b13870b94e7623cf46f6b0f0 --ground-truth artifacts/data/ground_truth.jsonl --ground-truth-sha256 79efe83a6259b7108a3830121f8ca2b5ad0b83ec4cbfd75a4cda4401577a65b9 --freeze-record reports/results/classic/config_freeze.json --detector-file src/classical/detector.py --prediction-code-sha a2bd96f56172e688a3b960b657224c5d6ef12cc9 --output-root artifacts/evaluation/classical-clean-test-replay-v1
 ```
 
 Detector mevcut dalda farklıysa hash kontrolü reddeder; kayıtlı batch

@@ -1,5 +1,16 @@
 # Ortak kutu değerlendirmesi
 
+PR doğrulaması proje kökünden `python -m pytest -q` ile yapılır; varsayılan
+dosya keşfi de çalışır. Tam koşu, YOLO testlerinin PyTorch/Ultralytics dahil
+bağımlılıklarının kurulu olduğu ortamı gerektirir. Daraltılmış data/evaluation
+koşusu tek başına kökten keşfin geçtiğini kanıtlamaz.
+
+`tests/evaluation/test_cli_discovery.py`, gerçek pytest keşfinin `src/` altında
+test bulmamasını ve `src.evaluation.classical_test_evaluation --help` CLI
+çağrısının çalışmasını doğrular. Üretim modüllerinde `test_*.py` / `*_test.py`
+adları kullanılmamalıdır. Klasik test teslim CLI'sinin güncel adı
+`src.evaluation.classical_test_evaluation` olarak kullanılmalıdır.
+
 `src.evaluation.evaluate` manifest, GT ve tahmin kayıtlarını okur. Yerel
 sentetik duman testi herhangi bir görüntüyü veya modeli yüklemez.
 
