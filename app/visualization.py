@@ -37,14 +37,18 @@ def validate_bbox(bbox, width, height):
     )
 
 
-def create_label(box, method):
+def create_label(box, method, class_names=None):
     """Yönteme göre bounding box etiketi oluşturur."""
+
+    class_names = class_names or {}
+    class_id = box.get("class_id")
+    class_label = class_names.get(class_id, f"Class {class_id}")
 
     if method == "gt":
         class_id = box.get("class_id")
 
         if class_id is not None:
-            return f"GT | Class {class_id}"
+            return f"GT | {class_label}"
 
         return "GT"
 
@@ -58,7 +62,7 @@ def create_label(box, method):
         confidence = box.get("confidence")
 
         if class_id is not None:
-            label += f" | Class {class_id}"
+            label += f" | {class_label}"
 
         if (
             isinstance(confidence, (int, float))
@@ -72,7 +76,7 @@ def create_label(box, method):
     raise ValueError(f"Gecersiz yontem: {method}")
 
 
-def draw_boxes(image, boxes, method, thickness=2):
+def draw_boxes(image, boxes, method, thickness=2, *, show_labels=True, class_names=None):
     """Bounding box kayıtlarını RGB görüntü üzerine çizer."""
 
     colors = {
@@ -122,7 +126,10 @@ def draw_boxes(image, boxes, method, thickness=2):
             thickness,
         )
 
-        label = create_label(box, method)
+        if not show_labels:
+            continue
+
+        label = create_label(box, method, class_names)
 
         font = cv2.FONT_HERSHEY_SIMPLEX
         font_scale = 0.4
@@ -169,6 +176,10 @@ def draw_comparison(
     method,
     gt_boxes=None,
     show_gt=True,
+    *,
+    show_labels=True,
+    show_classical_labels=False,
+    class_names=None,
 ):
     """Model tahminlerini ve isteğe bağlı GT kutularını gösterir."""
 
@@ -179,12 +190,17 @@ def draw_comparison(
             output,
             gt_boxes,
             method="gt",
+            show_labels=show_labels,
+            class_names=class_names,
         )
 
     output = draw_boxes(
         output,
         prediction_boxes,
         method=method,
+        thickness=1 if method == "classical" else 2,
+        show_labels=show_labels and (method != "classical" or show_classical_labels),
+        class_names=class_names,
     )
 
     return output
