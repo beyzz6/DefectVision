@@ -13,7 +13,7 @@ Komutları proje kökünden PowerShell ile çalıştırın. Yerelde doğrulanan 
 | Yol | Görev |
 |---|---|
 | `src/classical/detector.py` | Tek görüntü çiftinde K1, K2 veya K3 çıkarımı |
-| `configs/classic.json` | Tek çalıştırmanın başlangıç ayarları |
+| `configs/classic.json` | Validation ile seçilen K3-Closing ayarları |
 | `src/classical/synthetic_experiment.py` | Sabit beş senaryo ve dört aday |
 | `src/classical/visualize_synthetic.py` | Kayıtlı sentetik çıktılardan altı PNG |
 | `src/classical/run.py` | Manifest üzerinden toplu çıkarım |
@@ -72,18 +72,18 @@ Görüntü panelleri en yakın komşu yöntemiyle büyütülür. Tespit görsell
 4. Yalnız K3 için açma veya kapama uygula ve varsa ROI dışını tekrar sıfırla.
 5. Bağlı bileşenleri bul, arka planı atla ve gerçek bileşen alanına göre filtrele. Kutulara padding uygula ve sınırları denetle.
 
-| Alan | Başlangıç | Anlamı |
+| Alan | classic.json | Anlamı |
 |---|---|---|
-| `variant` | K1 | K1, K2 veya K3 |
+| `variant` | K3 | K1, K2 veya K3 |
 | `grayscale` | true | Gri seviyede işleme zorunlu |
-| `threshold` | 30 | Fark bu değerden büyükse ön plan. Geçerli aralık 0–255 |
-| `min_area` | 5 | Kabul edilen en az bağlı piksel sayısı |
+| `threshold` | 15 | Fark bu değerden büyükse ön plan. Geçerli aralık 0–255 |
+| `min_area` | 10 | Kabul edilen en az bağlı piksel sayısı |
 | `connectivity` | 8 | 4 veya 8 komşuluk |
 | `padding` | 0 | Kutunun her kenarına eklenecek piksel sayısı |
 | `gaussian_enabled` | false | Yalnız K2 için true |
 | `gaussian_kernel`, `gaussian_sigma` | [3,3], 0 | Filtre boyutu ve sigma. Sıfır, OpenCV'nin otomatik sigma seçimini kullanır |
-| `morphology_enabled` | false | Yalnız K3 için true |
-| `morphology_operation` | null | K3 için `opening` veya `closing`, diğerlerinde null |
+| `morphology_enabled` | true | Yalnız K3 için true |
+| `morphology_operation` | closing | K3 için `opening` veya `closing`, diğerlerinde null |
 | `morphology_kernel` | [3,3] | Dikdörtgen yapı elemanı. İki filtrede de etkin kernel boyutları en az 3 ve tek tamsayı olmalı |
 | `roi` | null | Tam görüntü veya yarı açık tamsayı kutusu |
 
@@ -101,6 +101,12 @@ IoU ≥ 0,50 için önce en yüksek mikro F1@0.50, eşitlikte en yüksek recall,
 Ortak evaluator'ın TP, FP ve FN toplamlarından `F1 = 2TP / (2TP + FP + FN)` ve `recall = TP / (TP + FN)` değerlerini hesaplayın. Oranları kesin kesirlerle veya tamsayı çapraz çarpımıyla karşılaştırın. Payda sıfırsa oranı 0 kabul edin. Yalnızca gösterim için yuvarlayın.
 
 Resmî testten önce K1, K2 ve K3 için nihai config dosyalarını ve SHA256 değerlerini dondurun. Nihai testte parametreleri değiştirmeyin.
+
+### Dondurulan temiz test ayarları · 18 Aralık 2026
+
+[Karar kaydı](../../reports/results/classic/config_freeze.json) dört adayın validation ölçümlerini, kaynak koşularını, kod sürümlerini ve SHA256 değerlerini içerir. Ortak eşik 15 ve minimum alan 10 ile K3-Closing en yüksek mikro F1 değerini aldı (%0,7614). `configs/classic.json` seçilen `configs/classical/K3-Closing.json` dosyasının birebir kopyasıdır.
+
+Resmî temiz test için `configs/classical/` altındaki `K1.json`, `K2.json` ve `K3-Closing.json` ayrı deney kimlikleriyle kullanılacak. Üçünde de ROI null. Opening yalnız validation adayıdır. Çalıştırmadan önce dosyaların SHA256 değerlerini karar kaydıyla karşılaştırın. JSON biçimlendirmesini ve LF satır sonlarını koruyun.
 
 ### ROI ve ara görüntüler
 
@@ -125,7 +131,7 @@ sample_id,group_id,reference_path,test_path,annotation_path,split,width,height
 ```powershell
 .\.venv\Scripts\python.exe -B -m src.classical.run `
   --manifest artifacts/data/manifest.csv `
-  --config configs/classic.json `
+  --config configs/classical/K1.json `
   --data-root data/raw/PCBData `
   --split val --condition clean --experiment-id clean-val-K1-v1 `
   --output-dir artifacts/classic --real
@@ -157,7 +163,7 @@ Ortak sabit ID dosyası UTF-8 biçiminde her satırda bir benzersiz `sample_id` 
 ```powershell
 .\.venv\Scripts\python.exe -B -m src.classical.benchmark `
   --manifest artifacts/data/manifest.csv `
-  --data-root data/raw/PCBData --config configs/classic.json `
+  --data-root data/raw/PCBData --config configs/classical/K1.json `
   --sample-ids artifacts/data/benchmark_ids.txt `
   --split test --experiment-id clean-test-K1-benchmark-v1 `
   --warmup 5 --repeats 3 --real

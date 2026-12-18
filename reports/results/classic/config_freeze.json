@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-18",
+  "owner": "Beyza Ayan",
+  "status": "frozen_before_test",
+  "base_commit": "725d041781bbebae1be714a2b0d15cad58d52b33",
+  "detector_commit": "cd0bda5d7aa83862ebf17321db9f6f771059e7bb",
+  "detector_blob": "af9d30dfca657ab1befdcffe2bfb75680939da78",
+  "validation_source": "d9d0d84a787153419af5f2c7b55d3a45ee3bc8fc:reports/results/data_evaluation/classical_followup_2026-12-18.json",
+  "k1_source": "reports/results/data_evaluation/k1_validation_2026-12-17.json",
+  "validation_manifest_sha256": "0a8a79621c4dbf230ea5bde29a07348bc679bb3c9df5a014a7cf2de8137c8e80",
+  "validation_gt_sha256": "df7ba5e7cd8f44fcd19bbfe65733def061f5759ecdfe3680c20f9e21447129fe",
+  "n_val": 200,
+  "n_gt": 1185,
+  "metric": "class-agnostic micro F1, IoU >= 0.50",
+  "threshold": 15,
+  "min_area": 10,
+  "selected": "K3-Closing",
+  "selected_config": "configs/classic.json",
+  "selected_sha256": "c3fa24473d4664172a20239ec8f624e14c08df92af718f98c20898aee1003e8e",
+  "reason": "K1 taramasında 15/10 seçildi. Ortak ayarlarda Closing, Opening ve diğer adaylardan daha yüksek mikro F1 verdi. Eşitlik olmadı.",
+  "clean_test_configs": [
+    "configs/classical/K1.json",
+    "configs/classical/K2.json",
+    "configs/classical/K3-Closing.json"
+  ],
+  "validation": [
+    {
+      "experiment_id": "val-K1-t15-a10-v1",
+      "config_path": "configs/classical/K1.json",
+      "config_sha256": "f2a4bbb5e393131004313a661532c678e442227d94e76dc86a854569d72b2617",
+      "run_commit": "966101f81097e0d05dc02684126aef46a3b7d822",
+      "tp": 33,
+      "fp": 12378,
+      "fn": 1152,
+      "precision": 0.0026589315929417454,
+      "recall": 0.027848101265822784,
+      "micro_f1": 0.0048543689320388345
+    },
+    {
+      "experiment_id": "val-K2-t15-a10-v1",
+      "config_path": "configs/classical/K2.json",
+      "config_sha256": "92726206b5855b026153e872bbd055be5b8f95a90705d4ab53877fd6c479e1db",
+      "run_commit": "ad248f511f95956ffc46a2df21d8717601e62422",
+      "tp": 63,
+      "fp": 26931,
+      "fn": 1122,
+      "precision": 0.0023338519671038008,
+      "recall": 0.053164556962025315,
+      "micro_f1": 0.004471414883423826
+    },
+    {
+      "experiment_id": "val-K3-opening-t15-a10-v1",
+      "config_path": null,
+      "config_sha256": "30c077c8f030376afd366a7f15c0c6c7b6bb00085661ce9ca1aeb8f8a5e58aa0",
+      "run_commit": "ad248f511f95956ffc46a2df21d8717601e62422",
+      "tp": 9,
+      "fp": 3357,
+      "fn": 1176,
+      "precision": 0.00267379679144385,
+      "recall": 0.007594936708860759,
+      "micro_f1": 0.003955174686882004
+    },
+    {
+      "experiment_id": "val-K3-closing-t15-a10-v1",
+      "config_path": "configs/classical/K3-Closing.json",
+      "config_sha256": "c3fa24473d4664172a20239ec8f624e14c08df92af718f98c20898aee1003e8e",
+      "run_commit": "ad248f511f95956ffc46a2df21d8717601e62422",
+      "tp": 81,
+      "fp": 20010,
+      "fn": 1104,
+      "precision": 0.004031655965357623,
+      "recall": 0.06835443037974684,
+      "micro_f1": 0.007614213197969543
+    }
+  ]
+}
