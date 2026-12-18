@@ -8,12 +8,13 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
 
 from src.evaluation.evaluate import digest
-from src.evaluation.robustness_inputs import CONDITIONS, ROI, SOURCE_PREFIX, verify_package
+from src.evaluation.robustness_inputs import CONDITIONS, ROI, SOURCE_PREFIX, member_index, verify_package
 
 
 def csv_bytes(rows):
@@ -88,7 +89,12 @@ class RobustnessInputTests(unittest.TestCase):
     def run_package(self, windows=False):
         with zipfile.ZipFile(self.package, "w", zipfile.ZIP_DEFLATED) as bundle:
             for name, content in self.files.items():
-                bundle.writestr(name.replace("/", "\\") if windows else name, content)
+                raw_name = name.replace("/", "\\") if windows else name
+                info = zipfile.ZipInfo(raw_name)
+                # Keep the on-disk name raw even when Windows sanitizes the constructor input.
+                info.filename = raw_name
+                info.compress_type = zipfile.ZIP_DEFLATED
+                bundle.writestr(info, content)
         before = digest(self.package)
         report = verify_package(self.package, self.manifest, self.gt, self.source,
                                 archive_sha256=before, manifest_sha256=digest(self.manifest),
@@ -110,7 +116,17 @@ class RobustnessInputTests(unittest.TestCase):
         self.assertEqual(report["status"], "passed_with_warning")
         self.assertEqual(report["warnings"][0]["owner"], "Elif")
         with zipfile.ZipFile(self.package) as z:
-            self.assertIn("clean_subset\\manifest.csv", z.namelist())
+            self.assertIn("clean_subset\\manifest.csv", [entry.orig_filename for entry in z.infolist()])
+
+    def test_normalized_filename_does_not_hide_raw_windows_separators(self):
+        # Model Windows' reader independently of the OS running this test.
+        entry = SimpleNamespace(filename="clean_subset/manifest.csv",
+                                orig_filename="clean_subset\\manifest.csv",
+                                external_attr=0, is_dir=lambda: False)
+        bundle = SimpleNamespace(infolist=lambda: [entry])
+        index, backslashes = member_index(bundle)
+        self.assertEqual(index, {"clean_subset/manifest.csv": "clean_subset/manifest.csv"})
+        self.assertEqual(backslashes, ["clean_subset\\manifest.csv"])
 
     def test_a_single_wrong_brightness_pixel_is_rejected(self):
         name = "brightness80/images/" + self.selected[0] + ".png"
