@@ -1,1017 +1,830 @@
-"""DefectVision kayıtlı sonuç görselleştirme arayüzü.
+"""DefectVision — kayıtlı sonuçlar için sunum paneli.
 
-Kişi 4 - Elif Nur Aydın
+Kişi 4 — Elif Nur Aydın. Eğitim, çıkarım ve değerlendirme bu modülün
+kapsamı dışındadır. Bütün grafikler kayıtlı deney dosyalarından okunur.
 """
-
 import sys
 import json
 import os
+from collections import Counter
 from pathlib import Path
 
+import altair as alt
 import streamlit as st
-
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-
 from app.data_loader import (
-    load_manifest,
-    load_ground_truth,
-    load_predictions,
-    load_summary,
-    load_stage_index,
-    load_run_metadata,
-    load_image,
-    get_sample_ids,
+    load_manifest, load_ground_truth, load_predictions, load_summary,
+    load_stage_index, load_run_metadata, load_image, get_sample_ids,
 )
-
+from app.presentation_data import (
+    CLASS_NAMES, BOX_CLASS_NAMES, CONDITIONS, ROBUST_CONDITIONS, STAGE_NAMES,
+    name_method, name_class, number, pct, decimal, count, mode_records,
+    exact_method, metric_rows, stage_root_for, ordered_stages, profile_key,
+    default_profiles, merge_profile, same_scope,
+)
 from app.visualization import draw_comparison, draw_boxes
 
-
-SETTINGS_DIR = (
-    Path(os.environ.get("LOCALAPPDATA") or Path.home())
-    / "DefectVision"
-)
-
+SETTINGS_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "DefectVision"
 SETTINGS_FILE = SETTINGS_DIR / "ui_settings.json"
+REPORTS = ROOT / "reports/results"
+DATA_REPORTS = REPORTS / "data_evaluation"
+YOLO_REPORTS = REPORTS / "yolo"
+PAGES = ["Genel bakış", "PCB inceleme", "Klasik yöntemler", "Performans",
+         "YOLO analizi", "Dayanıklılık", "Hata analizi"]
+PATH_FIELDS = {
+    "data_root": "Veri kök dizini",
+    "manifest_path": "Manifest CSV",
+    "gt_path": "Ground truth JSONL",
+    "classical_path": "Klasik tahmin JSONL",
+    "yolo_path": "YOLO tahmin JSONL",
+    "summary_path": "Yerel Summary CSV (MOCK / yedek kaynak)",
+    "metadata_path": "Run metadata JSON",
+    "stage_path": "Stage index CSV",
+    "stage_root": "Ara görüntü kök dizini",
+}
+CSS = """
+<style>
+.stApp { background: #f3f6fa; color: #14283f; }
+.block-container { max-width: 1240px; padding-top: 2.4rem; padding-bottom: 2rem; }
+[data-testid="stSidebar"] { background: #14273e; }
+[data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3, [data-testid="stSidebar"] label,
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #e2e8f0; }
+[data-testid="stSidebar"] [data-testid="stExpander"] { background: #203851; }
+[data-testid="stSidebar"] [data-baseweb="select"] { color: #102238; }
+[data-testid="stSidebar"] [data-testid="stRadio"] label { padding: .2rem 0; }
+[data-testid="stMetric"] { background: #fff; border: 1px solid #e1e8f0;
+    border-top: 3px solid #2563eb; border-radius: 10px; padding: .85rem 1rem; }
+[data-testid="stMetricValue"] { font-size: 1.65rem; }
+[data-testid="stDataFrame"] { border-radius: 10px; overflow: hidden; }
+[data-testid="stImage"] img { border: 1px solid #dce5ee; border-radius: 8px; }
+[data-testid="stVerticalBlockBorderWrapper"] { border-radius: 11px; }
+.dv-header { background: #14273e; color: #fff; border-radius: 13px;
+    padding: 22px 27px; margin-bottom: 18px; border-left: 5px solid #38bdf8; }
+.dv-header h1 { color: white; font-size: 30px; margin: 0 0 4px 0; padding: 0; }
+.dv-header p { color: #cbd5e1; font-size: 14px; margin: 0; }
 
-
-CONDITIONS = {
-    "clean": "Temiz test",
-    "clean_subset": "Temiz alt küme",
-    "shift3": "3 piksel kaydırma",
-    "brightness80": "%80 parlaklık",
+/* Sunum okunaklilik ayarlari */
+.block-container h1 {
+    font-size: 34px;
+    font-weight: 750;
+    color: #102238;
+}
+.block-container h2 {
+    font-size: 25px;
+    font-weight: 700;
+    color: #14273e;
+}
+.block-container h3 {
+    font-size: 20px;
+    font-weight: 650;
+}
+[data-testid="stCaptionContainer"] p {
+    font-size: 14px;
+    color: #475569;
+    line-height: 1.6;
+}
+[data-testid="stSidebar"] label {
+    font-size: 16px;
+}
+[data-testid="stWidgetLabel"] p {
+    font-size: 16px;
+    font-weight: 500;
+}
+.dv-header h1 {
+    color: #ffffff;
 }
 
+</style>
+<div class="dv-header"><h1>DefectVision</h1>
+<p>PCB kusur tespiti · Klasik görüntü işleme ve YOLO11n · Kayıtlı deney sonuçları</p></div>
+"""
 
 def load_settings():
-    """Kaydedilmiş yerel arayüz ayarlarını okur."""
-
-    if not SETTINGS_FILE.is_file():
-        return {}
-
     try:
-        with SETTINGS_FILE.open("r", encoding="utf-8") as file:
-            settings = json.load(file)
-
-        if isinstance(settings, dict):
-            return settings
-
-        return {}
-
+        data = json.loads(SETTINGS_FILE.read_text(encoding="utf-8-sig"))
+        return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
 
-
 def save_settings(settings):
-    """Arayüz ayarlarını yerel dizine kaydeder."""
-
     try:
         SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
-
-        temporary_file = SETTINGS_FILE.with_suffix(".tmp")
-
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(
-                settings,
-                file,
-                ensure_ascii=False,
-                indent=4,
-            )
-
-        temporary_file.replace(SETTINGS_FILE)
-
-        return True
-
+        temporary = SETTINGS_FILE.with_suffix(".tmp")
+        temporary.write_text(json.dumps(settings, ensure_ascii=False, indent=4), encoding="utf-8")
+        temporary.replace(SETTINGS_FILE)
     except OSError as error:
-        st.warning(f"Ayarlar kaydedilemedi: {error}")
-        return False
+        st.sidebar.warning(f"Ayarlar kaydedilemedi: {error}")
 
+def full_path(value):
+    p = Path(value)
+    return p if p.is_absolute() else ROOT / p
 
-def read_optional(loader, path, default, **kwargs):
-    """Eksik veya hatalı dosyalarda arayüzün kapanmasını önler."""
+@st.cache_data(show_spinner=False, max_entries=48)
+def cached_file(kind, path, stamp, method="", condition=""):
+    loaders = {
+        "manifest": load_manifest, "gt": load_ground_truth,
+        "summary": load_summary, "stages": load_stage_index, "json": load_run_metadata,
+    }
+    if kind == "predictions":
+        return load_predictions(path, method=method, condition=condition)
+    return loaders[kind](path)
 
-    if not path.strip():
+def read_file(kind, value, default, quiet=False, **kwargs):
+    if not value:
         return default
-
+    path = full_path(value)
     try:
-        file_path = Path(path)
-
-        if not file_path.is_absolute():
-            file_path = ROOT / file_path
-
-        return loader(file_path, **kwargs)
-
+        stat = path.stat()
+        return cached_file(kind, str(path), stat.st_mtime_ns, **kwargs)
     except (OSError, ValueError, TypeError, KeyError) as error:
-        st.warning(str(error))
+        if not quiet:
+            st.warning(f"{path.name}: {error}")
         return default
 
+def report_csv(path):
+    return read_file("summary", path, [])
+def report_json(path):
+    return read_file("json", path, {})
 
-def show_image(path, data_root, caption):
-    """Kayıtlı görüntüyü yükler ve arayüzde gösterir."""
+def summary_source(paths, mock):
+    if mock:
+        return read_file("summary", paths.get("summary_path"), [])
+    clean = DATA_REPORTS / "final_clean_test_comparison_2026-12-18.csv"
+    robust = DATA_REPORTS / "robustness_result_check_2026-12-18.csv"
+    if clean.is_file() and robust.is_file():
+        return report_csv(clean) + report_csv(robust)
+    if paths.get("summary_path"):
+        st.warning("GitHub doğrulama CSV'leri eksik; seçilen yerel Summary CSV okunuyor.")
+        return read_file("summary", paths.get("summary_path"), [])
+    st.info("Doğrulanmış sonuç CSV'leri bulunamadı.")
+    return []
 
+def load_bundle(paths, condition, method, mock=False, quiet=False, stages=True):
+    manifest = read_file("manifest", paths.get("manifest_path"), {}, quiet=quiet)
+    ids = get_sample_ids(manifest)
+    gt = mode_records(read_file("gt", paths.get("gt_path"), {}, quiet=quiet), mock)
+    classic = exact_method(mode_records(read_file(
+        "predictions", paths.get("classical_path"), {}, quiet=quiet,
+        method="classical", condition=condition), mock), method, mock)
+    yolo = mode_records(read_file("predictions", paths.get("yolo_path"), {},
+                                  quiet=quiet, method="yolo", condition=condition), mock)
+    index = read_file("stages", paths.get("stage_path"), [], quiet=True) if stages else []
+    root = None
+    if index and paths.get("stage_path"):
+        root = stage_root_for(full_path(paths["stage_path"]), index,
+                              full_path(paths["stage_root"]) if paths.get("stage_root") else None)
+    return {"manifest": manifest, "ids": ids, "gt": gt, "classic": classic,
+            "yolo": yolo, "stages": index, "stage_root": root, "paths": paths}
+
+def actual_image(bundle, sample_id, field):
+    row = bundle["manifest"].get(sample_id)
+    if row is None:
+        return None, "Bu örnek manifestte bulunmuyor."
+    if not bundle["paths"].get("data_root") or not row.get(field):
+        return None, "Görüntü yolu eksik."
     try:
-        image = load_image(path, data_root)
+        return load_image(row[field], full_path(bundle["paths"]["data_root"])), ""
+    except (OSError, ValueError, KeyError) as error:
+        return None, str(error)
 
-        st.image(
-            image,
-            caption=caption,
-            use_container_width=True,
-        )
+def successful(record):
+    return isinstance(record, dict) and record.get("status", "ok") not in ("error", "failed")
 
-        return image
+def image_panel(title, img, note="", error=""):
+    with st.container(border=True):
+        st.markdown(f"**{title}**")
+        if img is None:
+            st.info(error or "Kayıtlı görüntü bulunmuyor.")
+        else:
+            st.image(img, width=320)
+        if note:
+            st.caption(note)
 
-    except (OSError, ValueError) as error:
-        st.warning(str(error))
-        return None
-
-
-def show_prediction(image, record, method, gt_boxes, show_gt):
-    """Kayıtlı model tahminlerini görüntüler."""
-
-    if record is None:
-        st.info("Sonuç üretilmedi.")
-        return
-
+def overlay(image, record, kind, gt_boxes, show_gt, show_labels, classical_labels):
     if image is None:
-        st.warning("Test görüntüsü mevcut değil.")
-        return
-
+        return None, "Test görüntüsü bulunamadı."
+    if record is None:
+        return None, "Bu örnek için sonuç üretilmedi."
+    if not successful(record):
+        return None, "Kayıtlı tahmin bu örnek için hata durumunda."
     try:
-        boxes = record["boxes"]
-
-        result = draw_comparison(
-            image,
-            prediction_boxes=boxes,
-            method=method,
-            gt_boxes=gt_boxes,
-            show_gt=show_gt,
-        )
-
-        st.image(
-            result,
-            use_container_width=True,
-        )
-
-        st.caption(
-            f"Tespit edilen kusur sayısı: {len(boxes)}"
-        )
-
-        elapsed = record.get("elapsed_ms")
-
-        if elapsed is not None:
-            st.caption(
-                f"Kayıtlı işlem süresi: {elapsed} ms"
-            )
-
-        if not boxes:
-            st.info("Kayıtlı tahminde kusur bulunmuyor.")
-
-        if method == "yolo" and boxes:
-            st.dataframe(
-                [
-                    {
-                        "Sınıf": box.get("class_id"),
-                        "Güven skoru": box.get("confidence"),
-                        "Koordinatlar": box.get("bbox"),
-                    }
-                    for box in boxes
-                ],
-                use_container_width=True,
-            )
-
+        return draw_comparison(image, record["boxes"], kind, gt_boxes=gt_boxes,
+                               show_gt=show_gt, show_labels=show_labels,
+                               show_classical_labels=classical_labels,
+                               class_names=BOX_CLASS_NAMES), ""
     except (ValueError, TypeError, KeyError) as error:
-        st.warning(
-            f"Tahmin görüntülenemedi: {error}"
-        )
+        return None, f"Tahmin gösterilemiyor: {error}"
 
+def box_note(record, unit="kutu"):
+    if not successful(record):
+        return "Kayıt yok veya başarısız."
+    return f"{len(record.get('boxes', []))} {unit}"
 
-def show_stages(stage_index, sample_id, stage_root):
-    """Klasik görüntü işleme aşamalarını gösterir."""
+def draw_gt_panel(image, gt, show_gt, labels):
+    if image is None:
+        return None, "Test görüntüsü bulunmuyor."
+    if not show_gt:
+        return image, ""
+    if gt is None:
+        return None, "Bu örnek için GT kaydı yok."
+    try:
+        return draw_boxes(image, gt["boxes"], "gt", show_labels=labels,
+                          class_names=BOX_CLASS_NAMES), ""
+    except (ValueError, TypeError, KeyError) as error:
+        return None, f"GT gösterilemiyor: {error}"
 
-    stages = [
-        row
-        for row in stage_index
-        if row.get("sample_id") == sample_id
+def bar_chart(rows, label, value, title, *, domain=None, suffix="", color="#2563eb", height=None):
+    if not rows:
+        st.info("Grafik için kayıt bulunamadı.")
+        return
+    data = [dict(label=str(r[label]), value=number(r[value])) for r in rows
+            if r.get(label) is not None and number(r.get(value)) is not None]
+    if not data:
+        st.info("Grafik için geçerli sayısal değer bulunamadı.")
+        return
+    chart = alt.Chart(alt.Data(values=data)).mark_bar(color=color, cornerRadiusEnd=4).encode(
+        y=alt.Y("label:N", title=None, sort=[d["label"] for d in data], axis=alt.Axis(labelLimit=220)),
+        x=alt.X("value:Q", title=title,
+                scale=alt.Scale(domain=domain, nice=False) if domain else alt.Scale(zero=True)),
+        tooltip=[alt.Tooltip("label:N", title="Yöntem / sınıf"),
+                 alt.Tooltip("value:Q", title=title, format=".4f")],
+    ).properties(height=height or max(150, len(data) * 39))
+    st.altair_chart(chart.configure_axis(labelFontSize=13, titleFontSize=14, labelColor="#334155", titleColor="#334155", gridColor="#DCE4EE").configure_legend(labelFontSize=13, titleFontSize=14, labelColor="#334155", titleColor="#334155"), use_container_width=True, theme=None)
+
+def result_table(rows):
+    st.dataframe([{
+        "Yöntem": name_method(r.get("method")),
+        "Precision": pct(r.get("precision")),
+        "Recall": pct(r.get("recall")),
+        "Mikro F1": pct(r.get("f1")),
+        "Ort. eşleşmiş IoU": decimal(r.get("mean_matched_iou"), 4),
+        "TP": count(r.get("tp")), "FP": count(r.get("fp")), "FN": count(r.get("fn")),
+        "Durum": "Tamamlandı" if r.get("status") == "complete" else str(r.get("status", "—")),
+    } for r in rows], hide_index=True, use_container_width=True)
+
+def cpu_data():
+    return report_csv(DATA_REPORTS / "cpu_comparison_2026-12-18.csv")
+
+def cpu_section(cpu):
+    st.subheader("Ortak CPU benchmark")
+    if not cpu:
+        st.info("Doğrulanmış ortak CPU ölçüm dosyası bulunamadı.")
+        return
+    table = [{
+        "Yöntem": name_method(r.get("method")), "Görüntü": count(r.get("n_images")),
+        "Ölçüm": count(r.get("n_measurements")), "Ortalama (ms)": decimal(r.get("mean_ms")),
+        "Medyan (ms)": decimal(r.get("median_ms")), "Türetilmiş FPS": decimal(r.get("fps_from_mean"), 2)
+    } for r in cpu]
+    with st.container(border=True):
+        st.dataframe(table, hide_index=True, use_container_width=True)
+        bar_chart([{"method": name_method(r.get("method")), "ms": r.get("mean_ms")} for r in cpu],
+                  "method", "ms", "Ortalama CPU çağrı süresi (ms)", color="#0f766e")
+    st.caption("Intel i5-12500H · 16 GB RAM · aynı 30 test ID'si · 3 tekrar (90 ölçüm/yöntem) · "
+               "5 ısınma · 1 thread · batch=1. Okuma ve model yükleme hariç; ön işleme, detect ve son işleme dahil. "
+               "FPS = 1000 / ortalama ms; uçtan uca video FPS'i değildir. "
+               "YOLO güç profili ve klasik OS sürümü ayrı kaydedilmemiştir; fiziksel ölçüm yeniden yapılmadı.")
+
+def performance(rows, mock):
+    st.title("Performans")
+    st.caption("MOCK · kayıtlı sentetik değerlendirme." if mock else "500 resmî temiz test örneği · sınıftan bağımsız ortak kutu değerlendirmesi.")
+    selected = st.radio("IoU eşleştirme eşiği", ["Ana · IoU ≥ 0,50", "Ek · IoU > 0,33"], horizontal=True)
+    threshold = 0.5 if selected.startswith("Ana") else 0.33
+    selected_rows = metric_rows(rows, "clean", threshold, mock)
+    if not selected_rows:
+        st.info("Seçilen eşik için kayıtlı temiz test sonucu yok.")
+    else:
+        if threshold == 0.33:
+            st.info("Ek eşik duyarlılık analizi içindir; ana sonuç yerine kullanılmaz.")
+        result_table(selected_rows)
+        f1_values = [{"method": name_method(r.get("method")), "f1": number(r.get("f1"))}
+                     for r in selected_rows]
+        st.subheader("Mikro F1")
+        bar_chart(f1_values, "method", "f1", "Mikro F1 (0–1)", domain=[0, 1])
+
+        classical_f1 = [
+            row for row in f1_values
+            if row["method"] in ("K1", "K2", "K3-Closing")
+            and row["f1"] is not None
+        ]
+
+        if classical_f1:
+            with st.container(border=True):
+                st.markdown("**Klasik yöntemlerin yakınlaştırılmış karşılaştırması**")
+                upper = max(row["f1"] for row in classical_f1)
+                bar_chart(
+                    classical_f1,
+                    "method",
+                    "f1",
+                    "Mikro F1 - klasik yöntemler",
+                    domain=[0, max(upper * 1.15, 0.001)],
+                    color="#64748b"
+                )
+                st.caption("Bu grafik farkli eksen olcegi kullanir. Ozgun F1 degerleri degismez.")
+
+        st.caption("Yüzdeler dört ondalıkla gösterilir; özgün CSV değerleri değişmez.")
+        with st.expander("Kayıtlı detect süreleri · ortak benchmark değildir", expanded=False):
+            timings = [{"Yöntem": name_method(r.get("method")),
+                        "Ortalama detect (ms)": decimal(r.get("mean_ms")),
+                        "Medyan detect (ms)": decimal(r.get("median_ms"))} for r in selected_rows]
+            st.dataframe(timings, hide_index=True, use_container_width=True)
+            bar_chart([{"method": name_method(r.get("method")), "ms": r.get("mean_ms")} for r in selected_rows],
+                      "method", "ms", "Kayıtlı detect süresi (ms)", color="#64748b")
+            st.caption("Özgün test koşularının süreleri ortak cihaz benchmark ölçümü değildir.")
+    if not mock:
+        cpu_section(cpu_data())
+
+def overview(rows, mock, settings, defaults):
+    st.title("Genel bakış")
+    if mock:
+        st.warning("MOCK modunda gerçek deney özetleri gösterilmez. Gerçek sonuçları seçin.")
+        return
+    st.markdown("DefectVision, PCB üzerindeki altı görünür kusur türünü **referanslı klasik görüntü işleme** "
+                "ve **tek görüntüden çalışan YOLO11n** ile tespit etme başarısı ve CPU gecikmesi açısından karşılaştırır.")
+    clean_paths = merge_profile(defaults, settings, "clean", "K3")
+    manifest = read_file("manifest", clean_paths.get("manifest_path"), {}, quiet=True)
+    split_counts = Counter(row.get("split") for row in manifest.values()) if manifest else {}
+    cols = st.columns(4)
+    for col, label, key, declared in zip(cols[:3], ["Eğitim", "Validation", "Resmî test"],
+                                         ["train", "val", "test"], [800, 200, 500]):
+        col.metric(label, split_counts.get(key, "—") if manifest else declared)
+    cols[3].metric("Kusur türü", len(CLASS_NAMES))
+    st.caption("DeepPCB · 1.500 görüntü çifti · 640 × 640 piksel. "
+               + ("Sayılar yerel manifestten okundu." if manifest else "Sayılar dondurulmuş proje protokolünden; yerel manifest bulunamadı."))
+    st.markdown("#### Altı kusur türü")
+    cols = st.columns(3)
+    for i, title in CLASS_NAMES.items():
+        with cols[i % 3]:
+            with st.container(border=True):
+                st.markdown(f"**{title}**")
+    st.subheader("Başarı ve hız")
+    main_rows = metric_rows(rows, "clean", 0.5)
+    cpu = cpu_data()
+    cpu_by = {name_method(r.get("method")): r for r in cpu}
+    if main_rows:
+        st.dataframe([{"Yöntem": name_method(r.get("method")),
+                       "Mikro F1 (IoU ≥ 0,50)": pct(r.get("f1")),
+                       "Precision": pct(r.get("precision")),
+                       "Recall": pct(r.get("recall")),
+                       "Ortak CPU ort. (ms)": decimal(cpu_by.get(name_method(r.get("method")), {}).get("mean_ms"))}
+                      for r in main_rows], use_container_width=True, hide_index=True)
+    l, r = st.columns(2)
+    with l:
+        with st.container(border=True):
+            st.markdown("**Kusur konumu başarısı**")
+            bar_chart([{"method": name_method(r.get("method")), "f1": r.get("f1")} for r in main_rows],
+                      "method", "f1", "F1 (0–1)", domain=[0, 1])
+    with r:
+        with st.container(border=True):
+            st.markdown("**Ortak CPU gecikmesi**")
+            bar_chart([{"method": name_method(r.get("method")), "ms": r.get("mean_ms")} for r in cpu],
+                      "method", "ms", "Ortalama (ms)", color="#0f766e")
+    st.info("Klasik yöntem, sağlam referans ile test görüntüsünü; YOLO yalnız test görüntüsünü kullanır. "
+            "DeepPCB ön işlenmiş görüntüler içerir. Kontrollü yapay bozulmalar gerçek üretim hattını tamamen temsil etmez.")
+
+def stage_panel(bundle, sample_id, method):
+    st.subheader("Kayıtlı işlem aşamaları")
+    if method != "K3":
+        st.info("Bu teslimde yalnızca K3-Closing için nihai ara görüntüler kayıtlıdır. K1/K2 için K3 görüntüsü gösterilmez.")
+        return
+    stages = ordered_stages(bundle["stages"], sample_id)
+    if not stages:
+        st.info("Bu örnek için kayıtlı aşama yok.")
+        return
+    if bundle["stage_root"] is None:
+        st.warning("Stage index mevcut fakat ilgili görüntü yolları doğrulanamadı. Gelişmiş ayarlardan kontrol edin.")
+        return
+    st.caption(f"Referans → test → mutlak fark → eşikleme → morfoloji. Bu koşulda {len(bundle['stages'])} kayıtlı aşama, "
+               f"{len({r.get('sample_id') for r in bundle['stages']})} örnek. Canlı işlem yapılmaz.")
+    for start in range(0, len(stages), 3):
+        cols = st.columns(3)
+        for col, row in zip(cols, stages[start:start+3]):
+            with col:
+                stage = row.get("stage")
+                name = STAGE_NAMES.get(stage, str(stage))
+                try:
+                    image = load_image(row["path"], bundle["stage_root"])
+                    image_panel(name, image)
+                except (OSError, ValueError, KeyError) as error:
+                    image_panel(name, None, error=str(error))
+
+def sample_picker(bundle, condition, method, prefix):
+    ids = bundle["ids"]
+    if not ids:
+        st.info("Kayıtlı test örneği bulunamadı. Gelişmiş ayarları kontrol edin.")
+        return None
+    stage_ids = set(row.get("sample_id") for row in bundle["stages"])
+    stage_ids.intersection_update(ids)
+    if stage_ids and method == "K3":
+        only_stages = st.checkbox("Sadece işlem aşaması bulunan örnekler",
+                                  key=f"{prefix}_stages_{condition}")
+        if only_stages:
+            ids = [x for x in ids if x in stage_ids]
+    return st.selectbox("PCB örneği", ids, key=f"{prefix}_sample_{condition}_{method}")
+
+def pcb_review(bundle, condition, method, mock):
+    st.title("PCB inceleme")
+    overview = st.columns(3)
+    overview[0].metric("Test örneği", len(bundle["ids"]))
+    overview[1].metric("Klasik tahmin kaydı", len(set(bundle["classic"]) & set(bundle["ids"])))
+    overview[2].metric("YOLO tahmin kaydı", len(set(bundle["yolo"]) & set(bundle["ids"])))
+    expected = 500 if condition == "clean" else 50
+    if not mock and (len(bundle["ids"]) != expected or set(bundle["classic"]) != set(bundle["ids"])
+                     or set(bundle["yolo"]) != set(bundle["ids"])):
+        st.warning(f"Beklenen kapsam {expected}/{expected}/{expected}. Eksik veya farklı ID kayıtları olabilir; başka örnek kullanılmaz.")
+    sample_id = sample_picker(bundle, condition, method, "pcb")
+    if sample_id is None:
+        return
+    toggles = st.columns(3)
+    show_gt = toggles[0].checkbox("GT kutularını göster", value=True, key="show_gt")
+    labels = toggles[1].checkbox("Kutu etiketleri", value=True, key="show_labels")
+    classic_labels = toggles[2].checkbox("Klasik kutu yazıları", value=False, key="show_classic_labels", disabled=not labels)
+    st.caption("Yeşil: GT · Kırmızı: klasik · Mavi: YOLO. "
+               "Klasik kutular sınıf etiketi taşımaz. İngilizce kutu adlarının Türkçe karşılıkları Genel bakış'tadır.")
+    if condition in ROBUST_CONDITIONS:
+        st.caption("Dayanıklılıkta aynı 50 örneğin tam görüntüsü; tahmin kutuları ortak ROI [8, 8, 632, 632] sonrasıdır.")
+    reference, ref_error = actual_image(bundle, sample_id, "reference_path")
+    test, test_error = actual_image(bundle, sample_id, "test_path")
+    gt = bundle["gt"].get(sample_id)
+    gt_boxes = gt.get("boxes", []) if gt else []
+    if gt is None:
+        st.warning("Seçili örnek için GT kaydı eksik.")
+    gt_image, gt_error = draw_gt_panel(test, gt, show_gt, labels)
+    classic_record = bundle["classic"].get(sample_id)
+    yolo_record = bundle["yolo"].get(sample_id)
+    classic_img, classic_error = overlay(test, classic_record, "classical", gt_boxes, show_gt, labels, classic_labels)
+    yolo_img, yolo_error = overlay(test, yolo_record, "yolo", gt_boxes, show_gt, labels, classic_labels)
+    # Tüm kutular özgün piksel uzayında çizilir, dört görüntü aynı ölçekte sunulur.
+    _, c1, c2, _ = st.columns([1, 1.4, 1.4, 1])
+    with c1:
+        image_panel("Referans PCB", reference, "Sağlam şablon", ref_error)
+    with c2:
+        image_panel("Test PCB / Gerçek kusurlar (GT)", gt_image, box_note(gt, "GT kutusu"), gt_error or test_error)
+    _, c3, c4, _ = st.columns([1, 1.4, 1.4, 1])
+    with c3:
+        image_panel(f"Klasik · {name_method(method)}", classic_img, box_note(classic_record), classic_error)
+    with c4:
+        image_panel("YOLO11n", yolo_img, box_note(yolo_record), yolo_error)
+    with st.expander("YOLO sınıfları ve güven skorları", expanded=False):
+        if successful(yolo_record):
+            boxes = yolo_record.get("boxes", [])
+            if boxes:
+                st.dataframe([{"Kusur": name_class(b.get("class_id")),
+                               "Güven": decimal(b.get("confidence"), 3),
+                               "Kutu (xyxy)": str(b.get("bbox"))} for b in boxes],
+                             hide_index=True, use_container_width=True)
+            else:
+                st.info("Kayıtlı başarılı tahminde kutu yok.")
+        else:
+            st.info("Bu örnek için YOLO kaydı yok.")
+    stage_panel(bundle, sample_id, method)
+
+def classical_page(bundle, method, condition, mock):
+    st.title("Klasik yöntemler")
+    st.markdown("**K1:** mutlak fark + eşikleme + bağlı bileşenler. **K2:** 3×3 Gauss filtresi ekler. "
+                "**K3:** 3×3 morfolojik kapama kullanır.")
+    if not mock:
+        config_path = ROOT / "configs/classical" / {"K1":"K1.json","K2":"K2.json","K3":"K3-Closing.json"}[method]
+        config = report_json(config_path)
+        if config:
+            cols = st.columns(3)
+            cols[0].metric("Seçili yöntem", name_method(method))
+            cols[1].metric("Eşik", config.get("threshold", "—"))
+            cols[2].metric("Min. alan (px²)", config.get("min_area", "—"))
+            with st.expander("Dondurulmuş yöntem parametreleri", expanded=False):
+                st.json(config)
+        st.subheader("Validation · 200 örnek")
+        k1 = report_csv(DATA_REPORTS / "k1_validation_2026-12-17.csv")
+        k1 = [r for r in k1 if number(r.get("iou_threshold")) == 0.5 and r.get("status") == "complete"]
+        if k1:
+            plot = [{"label": f"Eşik {r['threshold']} / Alan {r['min_area']}", "f1": r.get("f1")} for r in k1]
+            with st.container(border=True):
+                st.markdown("**K1 · dokuz parametre adayı**")
+                bar_chart(plot, "label", "f1", "Mikro F1@0,50", color="#64748b")
+                st.dataframe([{"Eşik": count(r["threshold"]), "Min. alan": count(r["min_area"]),
+                               "Mikro F1": pct(r["f1"]), "Recall": pct(r["recall"]),
+                               "FP": count(r["fp"])} for r in k1], use_container_width=True, hide_index=True)
+        freeze = report_json(REPORTS / "classic/config_freeze.json")
+        if freeze.get("validation"):
+            candidates = []
+            for r in freeze["validation"]:
+                eid = r.get("experiment_id", "").lower()
+                name = ("K3-Closing" if "closing" in eid else "K3-Opening" if "opening" in eid
+                        else "K2" if "k2" in eid else "K1")
+                candidates.append({"Aday": name, "f1": r.get("micro_f1"),
+                                   "precision": r.get("precision"), "recall": r.get("recall"),
+                                   "tp": r.get("tp"), "fp": r.get("fp"), "fn": r.get("fn")})
+            with st.container(border=True):
+                st.markdown("**Ortak eşik ve alanda aday karşılaştırması**")
+                bar_chart(candidates, "Aday", "f1", "Validation mikro F1@0,50")
+                st.dataframe([{"Aday": r["Aday"], "Mikro F1": pct(r["f1"]),
+                               "Precision": pct(r["precision"]), "Recall": pct(r["recall"]),
+                               "TP": count(r["tp"]), "FP": count(r["fp"]), "FN": count(r["fn"])}
+                              for r in candidates], use_container_width=True, hide_index=True)
+                st.success(f"Validation seçimi: {freeze.get('selected', '—')}. {freeze.get('reason', '')}")
+                st.caption("Seçim testten önce validation ile yapıldı; test sonuçlarıyla parametre değişmedi.")
+    sample_id = sample_picker(bundle, condition, method, "classical")
+    if sample_id:
+        stage_panel(bundle, sample_id, method)
+
+def yolo_page(mock):
+    st.title("YOLO11n analizi")
+    if mock:
+        st.info("Sınıf ve boyut analizi gerçek sonuç modunda kullanılabilir.")
+        return
+    record = report_json(YOLO_REPORTS / "yolo11n_test_results_001.json")
+    classified = record.get("classified", {})
+    cols = st.columns(3)
+    cols[0].metric("mAP50", pct(classified.get("map50"), 2))
+    cols[1].metric("mAP50–95", pct(classified.get("map50_95"), 2))
+    cols[2].metric("Çalışma confidence", decimal(record.get("operating_confidence"), 2))
+    st.caption("PR #32'nin sınıflı değerlendirme sonuçları. mAP ortak sınıftan bağımsız mikro F1 değildir; "
+               "mAP değerleri yöntem sahibinin raporundan okunur, bu panelde yeniden hesaplanmaz.")
+    if record.get("approval_status") == "unconfirmed":
+        st.caption("Model onayı kaynağında unconfirmed olarak kayıtlıdır; proje kabulü iddia edilmez.")
+    class_rows = report_csv(YOLO_REPORTS / "yolo11n_test_per_class.csv")
+    st.subheader("Sınıf bazında başarı")
+    if class_rows:
+        st.dataframe([{"Kusur": name_class(r.get("class_name")), "GT": count(r.get("n_gt")),
+                       "AP50": pct(r.get("ap50")), "AP50–95": pct(r.get("ap50_95")),
+                       "Precision": pct(r.get("precision")), "Recall": pct(r.get("recall"))}
+                       for r in class_rows], hide_index=True, use_container_width=True)
+        bar_chart([{"class": name_class(r["class_name"]), "ap": r.get("ap50")} for r in class_rows],
+                  "class", "ap", "AP50 (0–1)", domain=[0, 1])
+    st.subheader("Kusur boyutuna göre konum başarısı")
+    sizes = report_csv(YOLO_REPORTS / "yolo11n_test_size_analysis.csv")
+    if sizes:
+        st.dataframe([{"Boyut": r.get("size_group"), "GT": count(r.get("n_gt")),
+                       "TP": count(r.get("tp")), "FN": count(r.get("fn")),
+                       "Sınıf uyuşmazlığı": count(r.get("class_mismatch")),
+                       "Recall": pct(r.get("recall")), "Ort. alan (px²)": decimal(r.get("mean_area_px2"),2)}
+                      for r in sizes], use_container_width=True, hide_index=True)
+        bar_chart([{"size": r["size_group"], "recall": r.get("recall")} for r in sizes],
+                  "size", "recall", "Konum recall (0–1)", domain=[0,1], color="#0f766e")
+        st.caption(f"Boyut sınırları validation GT alanlarından belirlendi: {record.get('area_limits_px2', [])} px². "
+                   "Testten boyut eşiği seçilmedi.")
+    errors = report_csv(YOLO_REPORTS / "yolo11n_test_error_analysis.csv")
+    if errors:
+        with st.expander("Sınıf bazında ortak konum değerlendirmesi / hata dağılımı", expanded=False):
+            st.dataframe([{"Kusur": name_class(r.get("class_name")), "GT": count(r.get("n_gt")),
+                           "TP": count(r.get("tp")), "FN": count(r.get("fn")),
+                           "Tahmin sınıfına göre FP": count(r.get("fp_by_predicted_class")),
+                           "Sınıf uyuşmazlığı": count(r.get("class_mismatch")),
+                           "Konum recall": pct(r.get("recall"))} for r in errors],
+                         use_container_width=True, hide_index=True)
+
+def robustness_page(rows, mock, defaults, settings, paths):
+    st.title("Dayanıklılık analizi")
+    st.caption("MOCK · sentetik dayanıklılık kayıtları." if mock else
+               "Aynı 50 resmî test örneği · aynı ROI [8,8,632,632] · seed 42 · "
+               "referans sabit; sadece test görüntüsü dönüşür.")
+    threshold = 0.5 if st.radio("Eşleştirme eşiği", ["Ana · IoU ≥ 0,50","Ek · IoU > 0,33"],
+                                horizontal=True, key="robust_threshold").startswith("Ana") else 0.33
+    selected = [r for condition in ROBUST_CONDITIONS for r in metric_rows(rows, condition, threshold, mock)]
+    if not selected:
+        st.info("Dayanıklılık sonuçları henüz yüklenmedi.")
+        return
+    st.dataframe([{"Yöntem": name_method(r.get("method")), "Koşul": CONDITIONS.get(r.get("condition")),
+                   "Örnek": count(r.get("n_images")), "Precision": pct(r.get("precision")),
+                   "Recall": pct(r.get("recall")), "Mikro F1": pct(r.get("f1")),
+                   "TP": count(r.get("tp")), "FP": count(r.get("fp")), "FN": count(r.get("fn"))}
+                  for r in selected], use_container_width=True, hide_index=True)
+    chart = [{"condition": CONDITIONS[r["condition"]], "method": name_method(r["method"]), "f1": number(r["f1"])}
+             for r in selected if number(r.get("f1")) is not None]
+    if chart:
+        plot = alt.Chart(alt.Data(values=chart)).mark_bar().encode(
+            x=alt.X("condition:N", title=None, sort=[CONDITIONS[x] for x in ROBUST_CONDITIONS],
+                    axis=alt.Axis(labelAngle=0, labelLimit=200)),
+            y=alt.Y("f1:Q", title="Mikro F1 (0–1)", scale=alt.Scale(domain=[0,1], nice=False)),
+            color=alt.Color("method:N", title="Yöntem",
+                            scale=alt.Scale(domain=["K3-Closing","YOLO11n"], range=["#64748b","#2563eb"])),
+            tooltip=["condition:N","method:N",alt.Tooltip("f1:Q",format=".6f")],
+        ).properties(height=260)
+        if hasattr(alt, "XOffset"):
+            plot = plot.encode(xOffset=alt.XOffset("method:N", sort=["K3-Closing","YOLO11n"]))
+        else:
+            plot = plot.encode(column=alt.Column("method:N", title=None))
+        st.altair_chart(plot.configure_axis(labelFontSize=13, titleFontSize=14, labelColor="#334155", titleColor="#334155", gridColor="#DCE4EE").configure_legend(labelFontSize=13, titleFontSize=14, labelColor="#334155", titleColor="#334155"), use_container_width=True, theme=None)
+    metadata = read_file("json", paths.get("metadata_path"), {}, quiet=True)
+    if not mock and metadata.get("paired_results_verified") is not True:
+        # Independent closure records also certify the exact six rows.
+        closure = report_json(DATA_REPORTS / "robustness_result_check_2026-12-18.json")
+        # No assumption about an undocumented JSON key; local paired metadata is required for drops.
+        if closure:
+            st.caption("Bağımsız doğrulama kaydı mevcut; yerel eşleşme metadata'sı yüklenemedi.")
+    paired = metadata.get("paired_results_verified") is True and metadata.get("status") == "complete" and (
+        str(metadata.get("is_mock")).lower() == ("true" if mock else "false"))
+    baseline = {r["method"]: number(r["f1"]) for r in selected if r["condition"] == "clean_subset"
+                and r.get("status") in ("complete", "ok")}
+    if paired:
+        drops = []
+        for r in selected:
+            old = baseline.get(r["method"])
+            new = number(r.get("f1"))
+            if r["condition"] != "clean_subset" and old is not None and new is not None and r.get("status") in ("complete", "ok"):
+                drops.append({"Yöntem": name_method(r["method"]), "Koşul": CONDITIONS[r["condition"]],
+                              "Temiz F1": pct(old), "Deney F1": pct(new),
+                              "F1 düşüşü (yüzde puan)": f"{(old-new)*100:+.4f}"})
+        st.subheader("Temiz alt kümeye göre F1 değişimi")
+        st.dataframe(drops, use_container_width=True, hide_index=True)
+        st.caption("Pozitif değer düşüş, negatif değer artış demektir. Alt küme ana 500 test sonuçlarıyla karıştırılmaz.")
+    else:
+        st.warning("Yerel eşleştirilmiş deney metadata doğrulanmadı; F1 düşüşü gösterilmiyor.")
+    st.info("500 test örneğinin 462'si ROI için uygun, 38'i dışlandı; seed 42 ile 50 seçildi. "
+            "Her koşulda 300 GT kutusu. Kaydırmada x/y +3 px ve GT birlikte taşınır; parlaklıkta yalnız piksel ×0,8; "
+            "sınır kusurlarına veya gerçek fabrika koşullarına genelleme yapılmaz." if not mock else
+            "MOCK sonuçları gerçek deney sonucu değildir.")
+    if mock:
+        return
+    st.subheader("Aynı PCB · üç koşul")
+    bundles = {c: load_bundle(merge_profile(defaults, settings, c, "K3"), c, "K3", quiet=True, stages=False)
+               for c in ROBUST_CONDITIONS}
+    if not same_scope([b["ids"] for b in bundles.values()]):
+        st.warning("Üç koşulun manifest ID kapsamı eşleşmiyor. Yanlış eşleşme gösterilmeyecek.")
+        return
+    ids = bundles["clean_subset"]["ids"]
+    if len(ids) != 50:
+        st.warning(f"Beklenen 50 ortak örnek yerine {len(ids)} bulundu.")
+        return
+    sample_id = st.selectbox("Ortak dayanıklılık örneği", ids, key="paired_sample")
+    overlay_kind = st.radio("Görüntü katmanı", ["GT", "K3-Closing", "YOLO11n"], horizontal=True)
+    cols = st.columns(3)
+    for col, condition in zip(cols, ROBUST_CONDITIONS):
+        with col:
+            b = bundles[condition]
+            image, error = actual_image(b, sample_id, "test_path")
+            gt = b["gt"].get(sample_id)
+            if overlay_kind == "GT":
+                result, message = draw_gt_panel(image, gt, True, False)
+                note = box_note(gt, "GT kutusu")
+            else:
+                kind = "classical" if overlay_kind == "K3-Closing" else "yolo"
+                pred = b["classic" if kind == "classical" else "yolo"].get(sample_id)
+                result, message = overlay(image, pred, kind, gt.get("boxes", []) if gt else [], True, False, False)
+                note = box_note(pred)
+            image_panel(CONDITIONS[condition], result, note, message or error)
+
+def error_page(mock, defaults, settings):
+    st.title("Hata analizi")
+    if mock:
+        st.info("Hata analizi gerçek sonuçlar için hazırlanmıştır.")
+        return
+    record = report_json(DATA_REPORTS / "final_joint_error_analysis_2026-12-18.json")
+    pairs = record.get("independent_pairs", [])
+    fp = record.get("fp_observation")
+    if len(pairs) != 3 or not fp:
+        st.info("Güncel ortak kapanış kaydı eksik.")
+        return
+    st.caption("K3-Closing · resmî temiz test · ana IoU ≥ 0,50. Ortak klasik hata analizi kapanış kaydı.")
+    cases = [pairs[0], pairs[1], fp, pairs[2]]
+    choices = ["TP · iletkenler arası bağlantı", "TP · iletken kopukluğu",
+               "FP · kontur boyunca yanlış pozitifler", "FN · yetersiz kutu örtüşmesi"]
+    choice = st.selectbox("İncelenecek örnek", range(len(cases)), format_func=lambda i: choices[i])
+    case = cases[choice]
+    sample_id = case["sample_id"]
+    st.markdown(f"**Örnek:** `{sample_id}`")
+    bundle = load_bundle(merge_profile(defaults, settings, "clean", "K3"), "clean", "K3", quiet=True)
+    image, error = actual_image(bundle, sample_id, "test_path")
+    ref, ref_error = actual_image(bundle, sample_id, "reference_path")
+    gt = bundle["gt"].get(sample_id)
+    pred = bundle["classic"].get(sample_id)
+    gt_boxes = gt.get("boxes", []) if successful(gt) else []
+    pred_boxes = pred.get("boxes", []) if successful(pred) else []
+    if choice == 2:
+        cols = st.columns(2)
+        cols[0].metric("Görüntüdeki FP", case.get("image_fp_total", "—"))
+        cols[1].metric("GT ile kesişmeyen FP", case.get("image_fp_without_gt_intersection", "—"))
+        st.warning("Bağımsız kapanış kaydında tek seçilmiş FP'nin indeksi/koordinatı verilmemiştir. "
+                   "Aşağıdaki görüntüde örneğe ait tüm kayıtlı K3 ve GT kutuları gösterilir; tek bir FP kutusu seçilmez.")
+        rendered, msg = overlay(image, pred, "classical", gt_boxes, True, False, False)
+    else:
+        i = case["gt_index_zero_based"]
+        j = case["prediction_index_zero_based"]
+        cols = st.columns(3)
+        cols[0].metric("Bağımsız IoU", decimal(case.get("independent_iou"), 6))
+        cols[1].metric("GT alanı (px²)", case.get("gt_area_px2", "—"))
+        cols[2].metric("Tahmin alanı (px²)", case.get("prediction_area_px2", "—"))
+        st.caption(f"GT {i} · tahmin {j} · sıfır tabanlı özgün indeksler · {name_class(case.get('gt_class_id'))}. "
+                   f"Ana eşik: {'eşleşti' if case.get('matched_at_main') else 'eşleşmedi'}; "
+                   f"ek eşik: {'eşleşti' if case.get('matched_at_secondary') else 'eşleşmedi'}.")
+        if image is not None and i < len(gt_boxes) and j < len(pred_boxes) and gt_boxes[i].get("class_id") == case.get("gt_class_id"):
+            rendered, msg = overlay(image, {"boxes": [pred_boxes[j]]}, "classical",
+                                    [gt_boxes[i]], True, True, False)
+        else:
+            rendered, msg = None, "Seçili özgün kutu kaydı eksik veya sınıfı uyuşmuyor; başka kutu kullanılmayacak."
+    c1,c2 = st.columns(2)
+    with c1:
+        image_panel("Referans", ref, error=ref_error)
+    with c2:
+        image_panel("Seçilen kayıt · GT ve K3", rendered, "Yeşil: GT · kırmızı: klasik", msg or error)
+
+    evidence_names = [
+        "01_TP_90100059.svg",
+        "02_TP_90100009.svg",
+        "03_FP_90100059.svg",
+        "04_FN_90100010.svg",
     ]
 
-    if not stages:
-        st.info(
-            "Bu örnek için kayıtlı işlem aşaması bulunmuyor."
-        )
-        return
+    evidence_root = (
+        ROOT / "artifacts/clean_test/classical_stages"
+        / "artifacts/classic/final_test_evidence"
+    )
 
-    for stage in stages:
-        stage_name = stage.get(
-            "stage",
-            "İşlem aşaması",
-        )
+    evidence_file = evidence_root / evidence_names[choice]
 
-        st.markdown(f"**{stage_name}**")
-
-        path = stage.get("path")
-
-        if path:
-            show_image(
-                path,
-                stage_root,
-                stage_name,
+    with st.expander("Kayıtlı Hata Analizi Kanıtı", expanded=True):
+        if evidence_file.is_file():
+            try:
+                svg = evidence_file.read_text(encoding="utf-8-sig")
+                svg = svg[svg.index("<svg"):svg.rindex("</svg>") + 6]
+                st.image(svg, use_container_width=True)
+            except Exception:
+                st.warning("SVG gorseli tarayicida gosterilemedi.")
+                st.download_button(
+                    "Orijinal kanit gorselini indir",
+                    data=evidence_file.read_bytes(),
+                    file_name=evidence_file.name,
+                    mime="image/svg+xml"
+                )
+            st.caption(
+                "Yontem sahibinin ozgun gorsel kaniti. "
+                "Guncel kapanis durumu develop kaydindan okunur."
             )
         else:
-            st.warning(
-                "Ara görüntünün dosya yolu eksik."
-            )
+            st.info("Bu kanit gorseli bulunamadi.")
 
-
-def is_mock_record(record):
-    """Kaydın sentetik test verisi olup olmadığını kontrol eder."""
-
-    return str(
-        record.get("is_mock", "")
-    ).lower() == "true"
-
-
-def filter_mode(records, mock_mode):
-    """Gerçek ve MOCK sonuçlarını birbirinden ayırır."""
-
-    return [
-        row
-        for row in records
-        if is_mock_record(row) == mock_mode
-        and str(
-            row.get("is_mock", "")
-        ).lower() in ("true", "false")
-    ]
-
-
-def show_metrics(summary, condition):
-    """Kayıtlı performans metriklerini gösterir."""
-
-    rows = [
-        row
-        for row in summary
-        if row.get("condition") == condition
-        and row.get("split") == "test"
-        and row.get("iou_threshold") in ("0.5", "0.50")
-    ]
-
-    if not rows:
-        st.info(
-            "Kayıtlı değerlendirme sonucu bulunmuyor."
-        )
-        return
-
-    fields = [
-        "method",
-        "precision",
-        "recall",
-        "f1",
-        "mean_matched_iou",
-        "mean_ms",
-        "median_ms",
-        "tp",
-        "fp",
-        "fn",
-        "status",
-    ]
-
-    table = [
-        {
-            field: row.get(field, "")
-            for field in fields
-        }
-        for row in rows
-    ]
-
-    st.dataframe(
-        table,
-        use_container_width=True,
-    )
-
-    for metric, title in [
-        ("f1", "F1 skoru"),
-        ("mean_ms", "Ortalama kayıtlı CPU süresi (ms)"),
-    ]:
-
-        chart = []
-
-        for row in rows:
-            try:
-                chart.append(
-                    {
-                        "Yöntem": row["method"],
-                        "Değer": float(row[metric]),
-                    }
-                )
-
-            except (ValueError, TypeError, KeyError):
-                continue
-
-        if chart:
-            st.markdown(f"**{title}**")
-
-            st.bar_chart(
-                chart,
-                x="Yöntem",
-                y="Değer",
-            )
-
-
-def show_robustness(summary, metadata):
-    """Dayanıklılık deneylerinin kayıtlı sonuçlarını gösterir."""
-
-    rows = [
-        row
-        for row in summary
-        if row.get("condition") in (
-            "clean_subset",
-            "shift3",
-            "brightness80",
-        )
-        and row.get("split") == "test"
-        and row.get("iou_threshold") in ("0.5", "0.50")
-    ]
-
-    if not rows:
-        st.info(
-            "Dayanıklılık deney sonuçları henüz yüklenmedi."
-        )
-        return
-
-    st.dataframe(
-        [
-            {
-                "Yöntem": row.get("method"),
-                "Koşul": row.get("condition"),
-                "Örnek sayısı": row.get("n_images"),
-                "Precision": row.get("precision"),
-                "Recall": row.get("recall"),
-                "F1": row.get("f1"),
-                "Durum": row.get("status"),
-            }
-            for row in rows
-        ],
-        use_container_width=True,
-    )
-    if (
-        not isinstance(metadata, dict)
-        or metadata.get("paired_results_verified") is not True
-        or metadata.get("status") != "complete"
-    ):
-        st.warning(
-            "Eşleştirilmiş deney sonuçları doğrulanmadı. "
-            "F1 düşüşü hesaplanamıyor."
-        )
-        return
-    baseline = {
-        row["method"]: float(row["f1"])
-        for row in rows
-        if row.get("condition") == "clean_subset"
-        and row.get("status") in ("ok", "complete")
-        and row.get("f1") not in ("", None)
-    }
-
-    drops = []
-
-    for row in rows:
-        if row.get("condition") == "clean_subset":
-            continue
-
-        if row.get("status") not in ("ok", "complete"):
-            continue
-
-        try:
-            method = row["method"]
-            clean_f1 = baseline[method]
-            current_f1 = float(row["f1"])
-
-            drops.append({
-                "Yöntem": method,
-                "Koşul": CONDITIONS[row["condition"]],
-                "Temiz F1": round(clean_f1, 4),
-                "Deney F1": round(current_f1, 4),
-                "F1 düşüşü (puan)": round(
-                    (clean_f1 - current_f1) * 100, 2
-                ),
-            })
-
-        except (ValueError, TypeError, KeyError):
-            continue
-
-    if drops:
-        st.markdown("**Temiz alt kümeye göre F1 düşüşü**")
-        st.dataframe(drops, use_container_width=True)
-
-    chart = []
-
-    for row in rows:
-        try:
-            chart.append(
-                {
-                    "Koşul": row["condition"],
-                    "Yöntem": row["method"],
-                    "F1": float(row["f1"]),
-                }
-            )
-
-        except (ValueError, TypeError, KeyError):
-            continue
-
-    if chart:
-            st.bar_chart(
-            chart,
-            x="Koşul",
-            y="F1",
-            color="Yöntem",
-            stack=False,
-
-        )
-    st.caption(
-        "Dayanıklılık sonuçları seçilmiş uygun alt kümeye aittir. "
-        "Yapay bozulmalar gerçek fabrika koşullarını tamamen temsil etmez."
-    )
-
+    obs = record.get("owner_observations", [])
+    if choice < len(obs):
+        st.markdown("**Kayıtlı gözlem**")
+        st.write(obs[choice])
+    st.caption("Görsel yorumlar AI desteklidir. Kontur/hizalama ve morfolojik birleşme gözlemleri kesin fiziksel neden kanıtı değildir. "
+               "Özgün kutular, GT ve resmî test sonuçları değişmedi. Durum: ortak hata analizi kapandı; tüm proje kabulü değildir.")
 
 def main():
-
-    st.set_page_config(
-        page_title="DefectVision",
-        page_icon="🔍",
-        layout="wide",
-    )
-
-    st.markdown("""
-    <style>
-    .block-container {
-        padding-top: 2rem;
-        padding-bottom: 2rem;
-        max-width: 1600px;
-    }
-
-    [data-testid="stSidebar"] {
-        background: #102238;
-    }
-
-    [data-testid="stSidebar"] label,
-    [data-testid="stSidebar"] p,
-    [data-testid="stSidebar"] h2,
-    [data-testid="stSidebar"] h3,
-    [data-testid="stSidebar"] summary {
-        color: #E2E8F0;
-    }
-
-    [data-testid="stSidebar"] input {
-        background: #FFFFFF;
-        color: #102238;
-        border-radius: 8px;
-    }
-
-    [data-testid="stSidebar"] button {
-        background: #2563EB;
-        color: #FFFFFF;
-        border-radius: 8px;
-        border: none;
-    }
-
-    .dv-header {
-        background: linear-gradient(120deg, #102238, #23476A);
-        border-radius: 14px;
-        padding: 28px 32px;
-        margin-bottom: 20px;
-        border-left: 6px solid #38BDF8;
-        box-shadow: 0 5px 18px #10223820;
-    }
-
-    .dv-brand {
-        color: #FFFFFF;
-        font-size: 36px;
-        font-weight: 750;
-        letter-spacing: -1px;
-    }
-
-    .dv-subtitle {
-        color: #CBD5E1;
-        font-size: 15px;
-        margin-top: 6px;
-    }
-
-    .dv-tag {
-        color: #7DD3FC;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 2px;
-        margin-bottom: 8px;
-    }
-
-    [data-testid="stTabs"] [role="tablist"] {
-        gap: 8px;
-        background: #FFFFFF;
-        padding: 8px;
-        border-radius: 12px;
-    }
-
-    [data-testid="stTabs"] [role="tab"] {
-        border-radius: 8px;
-        padding: 12px 18px;
-        font-weight: 600;
-    }
-
-    [data-testid="stTabs"] [aria-selected="true"] {
-        background: #DBEAFE;
-        color: #1D4ED8;
-    }
-
-    [data-testid="stMetric"] {
-        background: #FFFFFF;
-        padding: 20px;
-        border: 1px solid #E2E8F0;
-        border-top: 4px solid #2563EB;
-        border-radius: 12px;
-        box-shadow: 0 3px 12px #10223808;
-    }
-
-    [data-testid="stImage"] img {
-        border-radius: 10px;
-        border: 1px solid #CBD5E1;
-    }
-
-    [data-testid="stDataFrame"] {
-        border-radius: 10px;
-        overflow: hidden;
-        border: 1px solid #CBD5E1;
-    }
-
-    [data-testid="stAlert"] {
-        border-radius: 10px;
-    }
-    </style>
-
-    <div class="dv-header">
-        <div class="dv-tag">
-            INDUSTRIAL VISUAL INSPECTION
-        </div>
-        <div class="dv-brand">DefectVision</div>
-        <div class="dv-subtitle">
-            PCB Kusur Tespiti ve Karşılaştırmalı Performans Analizi
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.sidebar.header("Kontrol Paneli")
-
-    # Önceden kaydedilmiş ayarları yükle
+    st.set_page_config(page_title="DefectVision | Deney paneli", layout="wide", initial_sidebar_state="expanded")
+    st.markdown(CSS, unsafe_allow_html=True)
+    defaults = default_profiles(ROOT)
     settings = load_settings()
-
-    saved_mode = settings.get(
-        "last_mode",
-        "Gerçek sonuçlar",
-    )
-
-    mode_options = [
-        "Gerçek sonuçlar",
-        "MOCK",
-    ]
-
-    if saved_mode not in mode_options:
-        saved_mode = "Gerçek sonuçlar"
-
-    mode = st.sidebar.radio(
-        "Veri modu",
-        mode_options,
-        index=mode_options.index(saved_mode),
-        key="data_mode",
-    )
-
-    mock_mode = mode == "MOCK"
-
-    mode_key = "mock" if mock_mode else "real"
-
-    saved_paths = settings.get(mode_key, {})
-
-    if not isinstance(saved_paths, dict):
-        saved_paths = {}
-
-    if mock_mode:
-        st.warning(
-            "MOCK — Sentetik test verileri, gerçek deney sonucu değildir."
-        )
-
-    condition = st.sidebar.selectbox(
-        "Deney koşulu",
-        options=list(CONDITIONS),
-        format_func=lambda value: CONDITIONS[value],
-    )
-
-    show_gt = st.sidebar.checkbox(
-        "Gerçek kusurları (GT) göster",
-        value=True,
-    )
-
-    # Dosya yolları ve kalıcı ayarlar
-    with st.sidebar.expander(
-        "Kayıtlı dosya yolları",
-        expanded=True,
-    ):
-
-        path_fields = {
-            "data_root": (
-                "Veri kök dizini",
-                str(ROOT),
-            ),
-            "manifest_path": (
-                "Manifest CSV",
-                "",
-            ),
-            "gt_path": (
-                "Ground truth JSONL",
-                "",
-            ),
-            "classical_path": (
-                "Klasik tahmin JSONL",
-                "",
-            ),
-            "yolo_path": (
-                "YOLO tahmin JSONL",
-                "",
-            ),
-            "summary_path": (
-                "Summary CSV",
-                "",
-            ),
-            "metadata_path": (
-                "Run metadata JSON",
-                "",
-            ),
-            "stage_path": (
-                "Stage index CSV",
-                "",
-            ),
-            "stage_root": (
-                "Ara görüntü kök dizini",
-                str(ROOT),
-            ),
-        }
-
-        if st.button(
-            "Kayıtlı ayarları sıfırla",
-            key=f"reset_{mode_key}",
-        ):
-
-            settings.pop(mode_key, None)
-
-            if save_settings(settings):
-
-                for field in path_fields:
-                    st.session_state.pop(
-                        f"{mode_key}_{field}",
-                        None,
-                    )
-
-                st.rerun()
-
-        current_paths = {}
-
-        for field, (label, default) in path_fields.items():
-
-            saved_value = saved_paths.get(
-                field,
-                default,
-            )
-
-            if not isinstance(saved_value, str):
-                saved_value = default
-
-            current_paths[field] = st.text_input(
-                label,
-                value=saved_value,
-                key=f"{mode_key}_{field}",
-            )
-
-        if (
-            current_paths != saved_paths
-            or settings.get("last_mode") != mode
-        ):
-
-            settings[mode_key] = current_paths
-            settings["last_mode"] = mode
-
-            if save_settings(settings):
-                st.success("Ayarlar kaydedildi.")
-
-        st.caption(
-            "Dosya yolları yerel olarak otomatik kaydedilir."
-        )
-
-        data_root = current_paths["data_root"]
-        manifest_path = current_paths["manifest_path"]
-        gt_path = current_paths["gt_path"]
-        classical_path = current_paths["classical_path"]
-        yolo_path = current_paths["yolo_path"]
-        summary_path = current_paths["summary_path"]
-        metadata_path = current_paths["metadata_path"]
-        stage_path = current_paths["stage_path"]
-        stage_root = current_paths["stage_root"]
-
-    # Kayıtlı dosyaları oku
-    manifest = read_optional(
-        load_manifest,
-        manifest_path,
-        {},
-    )
-
-    ground_truth = read_optional(
-        load_ground_truth,
-        gt_path,
-        {},
-    )
-
-    classical = read_optional(
-        load_predictions,
-        classical_path,
-        {},
-        method="classical",
-        condition=condition,
-    )
-
-    yolo = read_optional(
-        load_predictions,
-        yolo_path,
-        {},
-        method="yolo",
-        condition=condition,
-    )
-
-    summary = read_optional(
-        load_summary,
-        summary_path,
-        [],
-    )
-
-    stage_index = read_optional(
-        load_stage_index,
-        stage_path,
-        [],
-    )
-
-    metadata = read_optional(
-        load_run_metadata,
-        metadata_path,
-        {},
-    )
-
-    # Gerçek ve MOCK kayıtlarını filtrele
-    ground_truth = {
-        key: value
-        for key, value in ground_truth.items()
-        if filter_mode([value], mock_mode)
-    }
-
-    classical = {
-        key: value
-        for key, value in classical.items()
-        if filter_mode([value], mock_mode)
-    }
-
-    yolo = {
-        key: value
-        for key, value in yolo.items()
-        if filter_mode([value], mock_mode)
-    }
-
-    summary = filter_mode(
-        summary,
-        mock_mode,
-    )
-
-    # PCB örneği seçimi
-    sample_ids = get_sample_ids(manifest)
-
-    sample_id = None
-
-    if sample_ids:
-
-        sample_id = st.sidebar.selectbox(
-            "PCB örneği",
-            sample_ids,
-        )
-
+    original_settings = json.dumps(settings, sort_keys=True, ensure_ascii=False)
+    st.sidebar.title("Deney paneli")
+    page = st.sidebar.radio("Bölümler", PAGES, index=PAGES.index(settings.get("last_page")) if settings.get("last_page") in PAGES else 0)
+    mock = st.sidebar.radio("Veri modu", ["Gerçek sonuçlar","MOCK"],
+                            index=1 if settings.get("last_mode") == "MOCK" else 0) == "MOCK"
+    cond = settings.get("last_condition", "clean")
+    condition = st.sidebar.selectbox("Deney koşulu", list(CONDITIONS),
+                                     index=list(CONDITIONS).index(cond) if cond in CONDITIONS else 0,
+                                     format_func=CONDITIONS.get)
+    methods = ["K1", "K2", "K3"]
+    if condition == "clean" or mock:
+        last_method = settings.get("last_classical", "K3")
+        method = st.sidebar.selectbox("Klasik yöntem", methods,
+                                       index=methods.index(last_method) if last_method in methods else 2,
+                                       format_func=name_method, key="classic_selection")
     else:
-
-        st.sidebar.info(
-            "Kayıtlı test örneği bulunmuyor."
-        )
-    overview = st.columns(4)
-
-    overview[0].metric(
-        "Test örneği", len(sample_ids)
-    )
-
-    overview[1].metric(
-        "Klasik tahmin kaydı", len(classical)
-    )
-
-    overview[2].metric(
-        "YOLO tahmin kaydı", len(yolo)
-    )
-
-    overview[3].metric(
-        "Veri modu", "MOCK" if mock_mode else "GERÇEK"
-    )
-
-    st.write("")
-
-    # Ana arayüz sekmeleri
-    (
-        comparison_tab,
-        stages_tab,
-        metrics_tab,
-        robustness_tab,
-    ) = st.tabs(
-        [
-            "Görüntü Karşılaştırması",
-            "İşlem Aşamaları",
-            "Performans Metrikleri",
-            "Dayanıklılık Analizi",
-        ]
-    )
-
-    # Görüntü karşılaştırması
-    with comparison_tab:
-
-        st.subheader("PCB Görüntüleri")
-
-        st.caption(
-            "Yeşil: GT | Kırmızı: Klasik yöntem | Mavi: YOLO"
-        )
-
-        if sample_id is None:
-
-            st.info(
-                "Görüntüleri görmek için manifest dosyasını belirtin."
-            )
-
-        else:
-
-            sample = manifest[sample_id]
-
-            gt_record = ground_truth.get(
-                sample_id
-            )
-
-            gt_boxes = (
-                gt_record.get("boxes", [])
-                if gt_record
-                else []
-            )
-
-            if gt_record is None:
-                st.warning(
-                    "Bu örnek için GT kaydı bulunmuyor."
-                )
-
-            col1, col2 = st.columns(2)
-
-            with col1:
-
-                st.markdown(
-                    "**Referans Görüntü**"
-                )
-
-                show_image(
-                    sample["reference_path"],
-                    data_root,
-                    "Referans PCB",
-                )
-
-            with col2:
-
-                st.markdown(
-                    "**Test Görüntüsü**"
-                )
-
-                test_image = show_image(
-                    sample["test_path"],
-                    data_root,
-                    "Test PCB",
-                )
-
-                if (
-                    test_image is not None
-                    and show_gt
-                    and gt_boxes
-                ):
-
-                    try:
-
-                        gt_image = draw_boxes(
-                            test_image,
-                            gt_boxes,
-                            method="gt",
-                        )
-
-                        st.image(
-                            gt_image,
-                            caption="Gerçek kusurlar",
-                            use_container_width=True,
-                        )
-
-                    except (
-                        ValueError,
-                        TypeError,
-                    ) as error:
-
-                        st.warning(str(error))
-
-            st.divider()
-
-            col3, col4 = st.columns(2)
-
-            with col3:
-
-                st.markdown(
-                    "**Klasik Yöntem**"
-                )
-
-                show_prediction(
-                    test_image,
-                    classical.get(sample_id),
-                    "classical",
-                    gt_boxes,
-                    show_gt,
-                )
-
-            with col4:
-
-                st.markdown("**YOLO**")
-
-                show_prediction(
-                    test_image,
-                    yolo.get(sample_id),
-                    "yolo",
-                    gt_boxes,
-                    show_gt,
-                )
-
-    # Görüntü işleme aşamaları
-    with stages_tab:
-
-        st.subheader(
-            "Klasik Görüntü İşleme Aşamaları"
-        )
-
-        if sample_id is None:
-
-            st.info(
-                "Önce bir PCB örneği seçin."
-            )
-
-        else:
-
-            show_stages(
-                stage_index,
-                sample_id,
-                stage_root,
-            )
-
-    # Performans metrikleri
-    with metrics_tab:
-
-        st.subheader(
-            "Performans Karşılaştırması"
-        )
-
-        show_metrics(
-            summary,
-            condition,
-        )
-
-        if (
-            isinstance(metadata, dict)
-            and metadata
-            and filter_mode([metadata], mock_mode)
-        ):
-
-            with st.expander(
-                "Deney metadata bilgileri"
-            ):
-
-                st.json(metadata)
-
-    # Dayanıklılık analizi
-    with robustness_tab:
-
-        st.subheader(
-            "Dayanıklılık Deneyleri"
-        )
-
-        show_robustness(summary, metadata)
-
+        method = "K3"
+        st.sidebar.caption("Dayanıklılık: validation ile seçilmiş K3-Closing ve YOLO.")
+    mode_key = profile_key(condition, method, mock)
+    base_paths = merge_profile(defaults, settings, condition, method, mock)
+    with st.sidebar.expander("Gelişmiş ayarlar", expanded=False):
+        st.caption("Yollar proje köküne göre göreli olabilir. Ayarlar bu bilgisayarda saklanır.")
+        if st.button("Bu profilin yollarını sıfırla", key=f"reset_{mode_key}"):
+            settings.pop(mode_key, None)
+            save_settings(settings)
+            for field in PATH_FIELDS:
+                st.session_state.pop(f"{mode_key}_{field}", None)
+            st.rerun()
+        paths = {field: st.text_input(label, value=base_paths.get(field,""),
+                                      key=f"{mode_key}_{field}")
+                 for field,label in PATH_FIELDS.items()}
+    settings[mode_key] = paths
+    settings["last_page"] = page
+    settings["last_mode"] = "MOCK" if mock else "Gerçek sonuçlar"
+    settings["last_condition"] = condition
+    if condition == "clean" or mock:
+        settings["last_classical"] = method
+    if json.dumps(settings, sort_keys=True, ensure_ascii=False) != original_settings:
+        save_settings(settings)
+    if mock:
+        st.warning("MOCK — sentetik test verileri, gerçek deney sonucu değildir.")
+    rows = summary_source(paths, mock) if page in ("Genel bakış","Performans","Dayanıklılık") else []
+    if page == "Genel bakış":
+        overview(rows, mock, settings, defaults)
+    elif page == "PCB inceleme":
+        pcb_review(load_bundle(paths, condition, method, mock), condition, method, mock)
+    elif page == "Klasik yöntemler":
+        classical_page(load_bundle(paths, condition, method, mock), method, condition, mock)
+    elif page == "Performans":
+        performance(rows, mock)
+    elif page == "YOLO analizi":
+        yolo_page(mock)
+    elif page == "Dayanıklılık":
+        robustness_page(rows, mock, defaults, settings, paths)
+    elif page == "Hata analizi":
+        error_page(mock, defaults, settings)
     st.divider()
-
-    st.caption(
-        "DefectVision | PCB Kusur Analizi"
-    )
-
+    st.caption("DefectVision · Salt okunur kayıtlı deney paneli · Yeni çıkarım/eğitim yapılmaz.")
 
 if __name__ == "__main__":
     main()
