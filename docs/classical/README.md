@@ -1,8 +1,8 @@
 # DefectVision klasik görüntü işleme modülü
 
-**Teknik kullanım rehberi taslağı** · Beyza Ayan · `feature/02-classical-vision`
+**Teknik deney notları** · Beyza Ayan · 18 Aralık 2026
 
-Klasik modül, sağlam referans ile incelenen PCB görüntüsünü karşılaştırıp kusur olabilecek bölgelerin konumlarını döndürür. Kutu sayısı, ölçüm süresi ve ara görüntüler deneyleri incelemeye yarar. Bu taslak akademik teslim raporu veya gerçek veri performans değerlendirmesi içermez.
+Modül, hizalı bir referans ve incelenen PCB çiftinden sınıfsız kusur adayları çıkarır. Bu notlar deneylerin izlenmesi ve tekrarı içindir. Akademik metin ve sunum ekibin sorumluluğundadır.
 
 Teknik sözleşmeler için [Ortak PRD v1.2 §3–8](../prd/00_Ortak_PRD.md) ve [kişisel PRD §2–5](../prd/02_Beyza_Ayan_PRD.md) geçerlidir.
 
@@ -89,9 +89,11 @@ Görüntü panelleri en yakın komşu yöntemiyle büyütülür. Tespit görsell
 
 Varyant ve etkinlik bayrakları tutarlı olmalı. K1–K2 ve K1–K3 karşılaştırmalarında eşik, alan, bağlantılılık, padding ve kutu çıkarımını sabit tutun.
 
+Gri referans R ve incelenen görüntü T için K1 ve K3 farkı `D = absdiff(R,T)` ile hesaplar. Böylece uint8 çıkarmada taşma olmaz. K2 için `D = absdiff(G(R),G(T))`, G ise 3×3 Gauss filtresidir. Her yöntemde `B = 255 × 1[D > threshold]`. K3 açmada önce erozyon sonra genişleme, kapamada önce genişleme sonra erozyon uygular. Yapı elemanı 3×3 dikdörtgendir. Açma ince bölgeleri silebilir, kapama komşu bölgeleri birleştirebilir. Alan, kutunun yüzölçümü yerine bileşenin ön plan piksel sayısıdır. Padding sıfırken kutu `[x,y,x+w,y+h)` biçimindedir.
+
 ### Validation ve yöntem seçimi
 
-[Validation karar kaydına](../validation_decision.md) göre toplam **12 koşu** planlanır. Her aday aynı 200 sabit `val` örneği ve aynı GT ile değerlendirilir. Eksik koşular seçime alınmaz.
+[Validation karar kaydına](../validation_decision.md) göre toplam **12 koşu** tamamlandı. Her aday aynı 200 sabit `val` örneği ve aynı GT ile değerlendirilir. Eksik koşular seçime alınmaz.
 
 1. **Dokuz K1 koşusu.** `threshold` değerlerini 15, 30, 60 sırasıyla ele alın. Her eşik için `min_area` değerlerini 2, 5, 10 sırasıyla deneyin. Diğer ayarları sabit tutun. Ortak eşik ve minimum alanı yalnızca K1 sonuçlarından seçin.
 2. **Üç ek koşu.** Seçilen ortak değerlerle sırasıyla K2, K3-Opening ve K3-Closing çalıştırın. K3 için iki morfoloji adayından birini seçin. En iyi klasik yöntemi yalnızca validation sonuçlarına göre belirleyin.
@@ -106,7 +108,7 @@ Resmî testten önce K1, K2 ve K3 için nihai config dosyalarını ve SHA256 de�
 
 [Karar kaydı](../../reports/results/classic/config_freeze.json) dört adayın validation ölçümlerini, kaynak koşularını, kod sürümlerini ve SHA256 değerlerini içerir. Ortak eşik 15 ve minimum alan 10 ile K3-Closing en yüksek mikro F1 değerini aldı (%0,7614). `configs/classic.json` seçilen `configs/classical/K3-Closing.json` dosyasının birebir kopyasıdır.
 
-Resmî temiz test için `configs/classical/` altındaki `K1.json`, `K2.json` ve `K3-Closing.json` ayrı deney kimlikleriyle kullanılacak. Üçünde de ROI null. Opening yalnız validation adayıdır. Çalıştırmadan önce dosyaların SHA256 değerlerini karar kaydıyla karşılaştırın. JSON biçimlendirmesini ve LF satır sonlarını koruyun.
+Resmî temiz test için `configs/classical/` altındaki `K1.json`, `K2.json` ve `K3-Closing.json` ayrı deney kimlikleriyle kullanıldı. Üçünde de ROI null. Opening yalnız validation adayıdır. Çalıştırmadan önce dosyaların SHA256 değerlerini karar kaydıyla karşılaştırın. JSON biçimlendirmesini ve LF satır sonlarını koruyun.
 
 ### ROI ve ara görüntüler
 
@@ -118,8 +120,6 @@ Ana temiz deneyde `roi: null` kullanılır. Dayanıklılık deneyinde Elif'in se
 
 ## Manifest ve batch kullanımı
 
-**Girdi durumu** — Aşağıdaki gerçek veri komutları kullanım örneğidir. Bu çalışma kopyasında gerçek manifest, PCBData görüntüleri ve ortak benchmark ID listesi henüz hazır değil. Sentetik karşılaştırma klasörü tek başına batch manifesti sağlamaz.
-
 Manifest başlığı tam olarak şu sırada olmalıdır.
 
 ```csv
@@ -128,14 +128,7 @@ sample_id,group_id,reference_path,test_path,annotation_path,split,width,height
 
 `sample_id` grup ve örnek kökünden oluşur, manifest genelinde benzersizdir. Dosya yolları veri köküne göre göreli POSIX biçimindedir. Split `train`, `val` veya `test` olmalıdır. Boyutlar her iki görüntüyle eşleşmelidir. `annotation_path` zorunlu bir sütundur. Detector etiket dosyasını okumaz.
 
-```powershell
-.\.venv\Scripts\python.exe -B -m src.classical.run `
-  --manifest artifacts/data/manifest.csv `
-  --config configs/classical/K1.json `
-  --data-root data/raw/PCBData `
-  --split val --condition clean --experiment-id clean-val-K1-v1 `
-  --output-dir artifacts/classic --real
-```
+Gerçek girdiler ve komutlar aşağıdaki tekrar bölümünde yer alır.
 
 Ara görüntüler için seçilen splitte bulunan her kimliğe bir `--stage-id` seçeneği ekleyin. `--condition` koşulu etiketler. Dönüştürülmüş veri ve ROI ayarı ayrıca sağlanmalıdır.
 
@@ -154,32 +147,83 @@ Kutular orijinal koordinatlarda yarı açık xyxy biçimindedir. Geçerli boş t
 - `errors.jsonl` başarısız örnekleri kaydeder. Bu örneklere boş tahmin yazılmaz. `run_meta.json` içinde `complete` false olur ve CLI çıkış kodu 1 döndürür.
 - `stages/stage_index.csv` içindeki `sample_id,stage,path` satırları deney dizinine göre PNG yollarını gösterir. Null aşamalar kaydedilmez.
 - `stage_errors.jsonl` ve `n_stage_errors` görsel kayıt hatalarını ayrı tutar. Başarılı tahmin korunur.
-- Ortak PRD §5'teki `status` alanının konumu Işıl ile netleştirilmelidir. Tahmin satırında ek alan yoktur.
+- Tahmin satırlarında ek durum alanı yoktur. Tamlık denetimi koşu metadata’sında yapılır.
 
-## CPU benchmark
+## Gerçek sonuçların okunması
 
-Ortak sabit ID dosyası UTF-8 biçiminde her satırda bir benzersiz `sample_id` içermelidir. Aşağıdaki `benchmark_ids.txt` yolu örnektir. Aynı split ve sıradaki ID'leri, aynı CPU ve kararlaştırılan thread ayarını tüm yöntemlerde kullanın.
+[Sayısal kayıtlar](../../reports/results/classic/) sınıftan bağımsız kutu değerlendirmesini içerir. Her CSV'de oranlar 0–1 aralığındadır. Ana kural IoU ≥ 0,50, ek kural IoU > 0,33. IoU kesişim alanının birleşim alanına oranıdır. Precision = TP/(TP+FP). Ortalama eşleşme IoU’su yalnız TP’leri kapsar. TP yoksa alan boştur. Piksel doğruluğu ve sınıflı mAP kullanılmadı.
+
+200 validation çiftinde 1185 GT vardı. K1'in en yüksek ana mikro F1 değeri %0,4854 ile 15/10 ayarında bulundu. Aynı ayarlarda K2 %0,4471, Opening %0,3955, Closing %0,7614 verdi. K3-Closing bu nedenle seçildi. Test verisi ayar seçimine girmedi.
+
+500 ayrı temiz test çiftinde 3140 GT için ana sonuçlar aşağıdadır.
+
+| Yöntem | TP | FP | FN | Precision % | Recall % | Mikro F1 % |
+|---|---:|---:|---:|---:|---:|---:|
+| K1 | 89 | 55215 | 3051 | 0,1609 | 2,8344 | 0,3046 |
+| K2 | 129 | 103371 | 3011 | 0,1246 | 4,1083 | 0,2419 |
+| K3-Closing | 182 | 77247 | 2958 | 0,2351 | 5,7962 | 0,4518 |
+
+Çok sayıda yanlış alarm precision değerini düşürdü. GT kutularının büyük kısmı da eşleşmedi. K3 için ek eşikte F1 %2,2490 oldu. Kutu geometrisi bu farkın bir bölümünü açıklayabilir. Kenar kaymaları, parlaklık değişimleri ve bileşen birleşmeleri olası mekanizmalardır. Bu kayıtlarla her hatanın nedeni kesinleştirilemez.
+
+**K3 görsel incelemesi.** `group90100` içinde 90100059 bağlantısı ve 90100009 kopukluğu sırasıyla 0,524949 ve 0,560928 IoU ile eşleşti. İlk görüntüde 602 FP'nin 583'ü GT ile kesişmiyor. Seçilen FP iletken konturunu izliyor. 90100010'da maske sinyali koruduğu halde bağlam kutusu küçük kaldı (0,398922). Bu kutu ana eşikte TP sayılmadı. [İnceleme](../../reports/results/classic/error_review.csv) AI desteklidir. Bağımsız insan incelemesi iddia edilmiyor.
+
+**Dayanıklılık.** Elif'in aynı 50 ID ve 300 GT içeren üç manifesti kullanıldı. K3-Closing ve ROI sabitti. Temiz alt küme, (3,3) kaydırma ve 0,8 parlaklık için ana TP sayıları sırasıyla 18, 6 ve 0 oldu. Her birinde kırpma sayısı sıfırdı. Bu sayı maskeleme etkisini ölçmez. Her koşuda üç ID için 15 PNG ve aşama indeksi teslim paketindedir.
+
+## CPU ölçümü
+
+Intel Core i5-12500H, 16 GiB RAM ve ASUS Recommended profili kullanıldı. Ayrı süreçlerde 1 OpenCV thread, batch 1, toplam 5 ısınma ve aynı sıralı 30 çift üzerinde 3 tekrar uygulandı. Bellekteki detect çağrısı ön ve son işlemleri kapsar. Disk okuma, çıktı yazımı ve ısınma hariçtir. Batch elapsed_ms bu ölçüme katılmaz.
+
+| Yöntem | Ortalama ms | Medyan ms | FPS (1000 / ortalama ms) |
+|---|---:|---:|---:|
+| K1 | 5,2603 | 5,1679 | 190,10 |
+| K2 | 6,0306 | 5,9927 | 165,82 |
+| K3-Closing | 6,1096 | 5,7008 | 163,68 |
+
+Windows sürümü ölçümden sonra sorgulandı. `cpu_environment_supplement.json` bu ayrımı ve ID SHA256 değerini kaydeder. Işıl, 270 klasik ve 90 YOLO11n ölçümünü aynı sıralı 30 ID ve ortak protokol üzerinden doğruladı. [CPU karşılaştırması](../../reports/results/data_evaluation/cpu_comparison_2026-12-18.md) ve [sayısal tablo](../../reports/results/data_evaluation/cpu_comparison_2026-12-18.csv) ile hız teslimi kapandı. Fiziksel ölçüm bağımsız olarak tekrarlanmadı. FPS tek çağrı gecikmesinden türetilir, disk ve model yükleme sürelerini içermez.
+
+## Pilot ve nihai inceleme
+
+[Ekip durum kaydı](../../reports/results/data_evaluation/work_status_2026-12-18.json) 12 çiftlik pilot incelemesinin kaynak etiketleri korunarak kapandığını doğruluyor. Özgün pilot gözlemleri ve işaretleri korundu. Işıl, Beyza’nın AI destekli yorumlarını ve sayısal kontrolleri [18 Aralık tarihli kapanış kaydında](../../reports/results/data_evaluation/final_joint_error_analysis_2026-12-18.md) belgeleyerek iki TP, bir FP ve bir FN için ortak hata analizini tamamladı.
+
+## Tek koşuyu yeniden üretme
+
+[run_sources.csv](../../reports/results/classic/run_sources.csv) her koşunun kaynak commit, metadata, manifest ve config yollarını ve SHA256 değerlerini içerir. Detector commit `cd0bda5d7aa83862ebf17321db9f6f771059e7bb`, Git blob `af9d30dfca657ab1befdcffe2bfb75680939da78`. Dondurma kaydındaki dosyalarla birlikte ilgili sürümün yerel girdileri gerekir. GT yalnız değerlendirmeye aittir.
+
+Aşağıdaki PowerShell bloğu tek bir kayıt seçer. Örnek ID yerine tabloda bulunan bir ID girilir. Kod, tekrar çıktısını ayrı bir köke yazar. Kayıtlı resmî koşuları değiştirmeyin. Yeni resmî ölçüm için ekip onayı gerekir.
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m src.classical.benchmark `
-  --manifest artifacts/data/manifest.csv `
-  --data-root data/raw/PCBData --config configs/classical/K1.json `
-  --sample-ids artifacts/data/benchmark_ids.txt `
-  --split test --experiment-id clean-test-K1-benchmark-v1 `
-  --warmup 5 --repeats 3 --real
+$id = 'clean-test-K3-closing-v1'
+$r = @(Import-Csv reports/results/classic/run_sources.csv | Where-Object experiment_id -eq $id)
+if ($r.Count -ne 1) { throw 'Deney ID' }
+$r = $r[0]
+foreach ($k in 'metadata','config','manifest') {
+    if ((Get-FileHash $r.$k).Hash -ne $r.($k+'_sha256')) { throw $k }
+}
+$m = Get-Content -Raw $r.metadata | ConvertFrom-Json
+$py = '.\.venv\Scripts\python.exe'
+$out = "artifacts/classic/replay/$([guid]::NewGuid())"
+$root = 'data/raw/PCBData'
+$extra = @()
+if ($id -like 'pilot-*') {
+    $root = 'artifacts/data/beyza_pilot_data/PCBData'
+    foreach ($row in (Import-Csv $r.manifest)) {
+        if ($row.split -eq $m.split) { $extra += @('--stage-id',$row.sample_id) }
+    }
+}
+if ($id -like 'robustness-*') {
+    $root = 'artifacts/classic/robustness_2c9c2feb_posix_v1/input'
+    foreach ($n in '00041203','00041212','00041213') { $extra += @('--stage-id',"group00041/$n") }
+}
+$common = @('--manifest',$r.manifest,'--config',$r.config,'--data-root',$root,
+            '--experiment-id',$id,'--split',$m.split,'--real','--output-dir',$out)
+if ($id -like '*-benchmark-*') {
+    $ids = 'artifacts/classic/frozen_input_v1/benchmark_test_ids.txt'
+    if ((Get-FileHash $ids).Hash -ne $m.sample_ids_sha256) { throw 'ID SHA256' }
+    $env:OMP_NUM_THREADS = $env:MKL_NUM_THREADS = $env:OPENBLAS_NUM_THREADS = $env:NUMEXPR_NUM_THREADS = '1'
+    & $py -B -m src.classical.benchmark @common --sample-ids $ids --threads 1 --warmup 5 --repeats 3
+} else {
+    & $py -B -m src.classical.run @common --condition $m.condition @extra
+}
 ```
 
-Bu test komutunu ancak veri denetimi ve config dondurma tamamlandığında kullanın. `--threads` verilmezse geçerli OpenCV ayarı korunur. Verilirse ölçüm sonunda eski ayara dönülür. OpenCV ayarı diğer kütüphanelerin thread sayılarını belirlemez.
-
-Görüntüler önce belleğe yüklenir. Beş ısınma çağrısı deney geneli içindir. Her tekrarda ID başına tek çift ölçülür. Ön işleme, çıkarım ve son işlem dahildir. Disk okuma, ısınma ve çıktı yazımı hariçtir. Varsayılan `artifacts/classic/benchmark/<mock|real>/<experiment_id>/` altında `measurements.csv` her tekrarı, `run_meta.json` ortalama, medyan, ID sırası, hash ve ortam bilgilerini tutar. Mock benchmark süreleri yalnız altyapıyı sınamak içindir. Batch süreleri ortak CPU karşılaştırmasında kullanılmaz.
-
-## Ekip entegrasyonu ve sınırlamalar
-
-| Sorumlu | Beklenen girdi veya teslim |
-|---|---|
-| Işıl | Pilot için `artifacts/data/pilot_manifest.csv` ve `pilot_gt.jsonl`. Ardından doğrulanmış `manifest.csv`, `ground_truth.jsonl`, `dataset_meta.json` ve evaluator çıktıları `summary.csv`, `per_image.csv`, `per_class_recall.csv` |
-| Beyza | Pilot görsel incelemesi `pilot_review.csv`, pilot tahminleri `pilot_predictions.jsonl`, aday config ve tahminleri, seçili PNG'ler, benchmark ve hata inceleme kayıtları. Pilot teslim adı batch çıktısından ayrıca düzenlenir |
-| Elif | Dayanıklılık koşulu başına `manifest.csv`, `ground_truth.jsonl`, `condition.json`, dönüştürülmüş görüntüler ve ortak ROI. Kayıtlı tahminleri ve aşamaları tüketir |
-| Elif ve Nisanur ile ortak | CPU ölçümü için sabit örnek listesi, cihaz ve thread kararı |
-
-Yöntem hizalanmış görüntü çiftleri varsayar. Kayma ve parlaklık farkları yanlış alarm üretebilir. Gauss eşik çevresindeki bölgeleri değiştirebilir, açma ince kusurları silebilir, kapama yakın bölgeleri birleştirebilir. Klasik yöntem sınıf veya güven skoru üretmez. Sentetik sayımlar gerçek veri F1, IoU veya hız ölçümü yerine kullanılamaz.
+Özgün tahminler `artifacts/classic/real/<experiment_id>/`, CPU ölçümleri `artifacts/classic/benchmark/real/<experiment_id>/` altındadır. Paket ve özet denetimi için [kabul kaydına](../../reports/results/classic/acceptance.md) bakın.
