@@ -293,7 +293,7 @@ def cpu_data():
     return report_csv(DATA_REPORTS / "cpu_comparison_2026-12-18.csv")
 
 def cpu_section(cpu):
-    st.subheader("Ortak CPU benchmark")
+    st.subheader("Ortak CPU benchmark - ilk yöntem sürümleri")
     if not cpu:
         st.info("Doğrulanmış ortak CPU ölçüm dosyası bulunamadı.")
         return
@@ -313,6 +313,11 @@ def cpu_section(cpu):
 
 def performance(rows, mock):
     st.title("Performans")
+
+    if not mock:
+        updated_comparison()
+        st.subheader("İlk sürüm - kayıtlı performans")
+        st.caption("İlk sürüme ait F1 ve CPU ölçümleri. Yeni klasik varyantların CPU süreleri henüz doğrulanmadı.")
     st.caption("MOCK · kayıtlı sentetik değerlendirme." if mock else "500 resmî temiz test örneği · sınıftan bağımsız ortak kutu değerlendirmesi.")
     selected = st.radio("IoU eşleştirme eşiği", ["Ana · IoU ≥ 0,50", "Ek · IoU > 0,33"], horizontal=True)
     threshold = 0.5 if selected.startswith("Ana") else 0.33
@@ -371,7 +376,7 @@ def overview(rows, mock, settings, defaults):
     manifest = read_file("manifest", clean_paths.get("manifest_path"), {}, quiet=True)
     split_counts = Counter(row.get("split") for row in manifest.values()) if manifest else {}
     cols = st.columns(4)
-    for col, label, key, declared in zip(cols[:3], ["Eğitim", "Validation", "Resmî test"],
+    for col, label, key, declared in zip(cols[:3], ["Eğitim", "Doğrulama", "Resmî test"],
                                          ["train", "val", "test"], [800, 200, 500]):
         col.metric(label, split_counts.get(key, "—") if manifest else declared)
     cols[3].metric("Kusur türü", len(CLASS_NAMES))
@@ -383,29 +388,32 @@ def overview(rows, mock, settings, defaults):
         with cols[i % 3]:
             with st.container(border=True):
                 st.markdown(f"**{title}**")
-    st.subheader("Başarı ve hız")
-    main_rows = metric_rows(rows, "clean", 0.5)
-    cpu = cpu_data()
-    cpu_by = {name_method(r.get("method")): r for r in cpu}
-    if main_rows:
-        st.dataframe([{"Yöntem": name_method(r.get("method")),
-                       "Mikro F1 (IoU ≥ 0,50)": pct(r.get("f1")),
-                       "Precision": pct(r.get("precision")),
-                       "Recall": pct(r.get("recall")),
-                       "Ortak CPU ort. (ms)": decimal(cpu_by.get(name_method(r.get("method")), {}).get("mean_ms"))}
-                      for r in main_rows], use_container_width=True, hide_index=True)
-    l, r = st.columns(2)
-    with l:
-        with st.container(border=True):
-            st.markdown("**Kusur konumu başarısı**")
-            bar_chart([{"method": name_method(r.get("method")), "f1": r.get("f1")} for r in main_rows],
-                      "method", "f1", "F1 (0–1)", domain=[0, 1])
-    with r:
-        with st.container(border=True):
-            st.markdown("**Ortak CPU gecikmesi**")
-            bar_chart([{"method": name_method(r.get("method")), "ms": r.get("mean_ms")} for r in cpu],
-                      "method", "ms", "Ortalama (ms)", color="#0f766e")
-    st.info("Klasik yöntem, sağlam referans ile test görüntüsünü; YOLO yalnız test görüntüsünü kullanır. "
+    updated_comparison()
+    with st.expander("İlk sürüm - kayıtlı başarı ve hız", expanded=False):
+        st.caption("Bu ölçümler ilk yöntem sürümlerine aittir.")
+        st.subheader("Başarı ve hız")
+        main_rows = metric_rows(rows, "clean", 0.5)
+        cpu = cpu_data()
+        cpu_by = {name_method(r.get("method")): r for r in cpu}
+        if main_rows:
+            st.dataframe([{"Yöntem": name_method(r.get("method")),
+                           "Mikro F1 (IoU ≥ 0,50)": pct(r.get("f1")),
+                           "Precision": pct(r.get("precision")),
+                           "Recall": pct(r.get("recall")),
+                           "Ortak CPU ort. (ms)": decimal(cpu_by.get(name_method(r.get("method")), {}).get("mean_ms"))}
+                          for r in main_rows], use_container_width=True, hide_index=True)
+        l, r = st.columns(2)
+        with l:
+            with st.container(border=True):
+                st.markdown("**Kusur konumu başarısı**")
+                bar_chart([{"method": name_method(r.get("method")), "f1": r.get("f1")} for r in main_rows],
+                          "method", "f1", "F1 (0–1)", domain=[0, 1])
+        with r:
+            with st.container(border=True):
+                st.markdown("**Ortak CPU gecikmesi**")
+                bar_chart([{"method": name_method(r.get("method")), "ms": r.get("mean_ms")} for r in cpu],
+                          "method", "ms", "Ortalama (ms)", color="#0f766e")
+    st.caption("Klasik yöntem, sağlam referans ile test görüntüsünü; YOLO yalnız test görüntüsünü kullanır. "
             "DeepPCB ön işlenmiş görüntüler içerir. Kontrollü yapay bozulmalar gerçek üretim hattını tamamen temsil etmez.")
 
 def stage_panel(bundle, sample_id, method):
@@ -450,6 +458,8 @@ def sample_picker(bundle, condition, method, prefix):
 
 def pcb_review(bundle, condition, method, mock):
     st.title("PCB inceleme")
+
+    st.caption("Kayıtlı tahmin kutuları ilk yöntem sürümlerine aittir.")
     overview = st.columns(3)
     overview[0].metric("Test örneği", len(bundle["ids"]))
     overview[1].metric("Klasik tahmin kaydı", len(set(bundle["classic"]) & set(bundle["ids"])))
@@ -507,6 +517,17 @@ def pcb_review(bundle, condition, method, mock):
 
 def classical_page(bundle, method, condition, mock):
     st.title("Klasik yöntemler")
+
+    st.info("Asagidaki gorseller ilk klasik yontem surumlerine aittir.")
+    with st.expander("Güncellenen klasik yöntemler", expanded=True):
+        st.markdown("""
+- **Optimize K1:** Toleransli fark, alan ve geometri filtresi.
+- **Optimize K2:** 3x3 Gauss filtresi, fark ve esikleme.
+- **Optimize K3:** Simetrik fark, 5x5 kapama ve acma.
+- **Advanced V3:** Cift esik, kutu genisletme ve sekil filtreleme.
+- **Advanced V5:** V3 + dusuk yogunluklu fark bolgelerinin elenmesi (0.19).
+        """)
+        st.caption("Kaynak: Guncellenmis ekip sunumu, sayfa 4.")
     st.markdown("**K1:** mutlak fark + eşikleme + bağlı bileşenler. **K2:** 3×3 Gauss filtresi ekler. "
                 "**K3:** 3×3 morfolojik kapama kullanır.")
     if not mock:
@@ -601,6 +622,8 @@ def yolo_page(mock):
 
 def robustness_page(rows, mock, defaults, settings, paths):
     st.title("Dayanıklılık analizi")
+
+    st.info("Bu deney ilk K3-Closing surumu ve YOLO11n ile yapilmistir. Yeni klasik varyantlar icin olcum mevcut degildir.")
     st.caption("MOCK · sentetik dayanıklılık kayıtları." if mock else
                "Aynı 50 resmî test örneği · aynı ROI [8,8,632,632] · seed 42 · "
                "referans sabit; sadece test görüntüsü dönüşür.")
@@ -692,6 +715,8 @@ def robustness_page(rows, mock, defaults, settings, paths):
 
 def error_page(mock, defaults, settings):
     st.title("Hata analizi")
+
+    st.caption("İlk K3-Closing sürümüne ait hata analizi.")
     if mock:
         st.info("Hata analizi gerçek sonuçlar için hazırlanmıştır.")
         return
@@ -781,6 +806,164 @@ def error_page(mock, defaults, settings):
         st.write(obs[choice])
     st.caption("Görsel yorumlar AI desteklidir. Kontur/hizalama ve morfolojik birleşme gözlemleri kesin fiziksel neden kanıtı değildir. "
                "Özgün kutular, GT ve resmî test sonuçları değişmedi. Durum: ortak hata analizi kapandı; tüm proje kabulü değildir.")
+
+def updated_comparison():
+    st.subheader("Nihai y\u00f6ntem kar\u015f\u0131la\u015ft\u0131rmas\u0131")
+    st.caption(
+        "DeepPCB | 500 test g\u00f6r\u00fcnt\u00fcs\u00fc | "
+        "3.140 ger\u00e7ek kusur | IoU \u2265 0,50"
+    )
+
+    methods = [
+        "Optimize K1", "Optimize K2", "Optimize K3",
+        "Advanced V3", "Advanced V5", "YOLO11n"
+    ]
+
+    deep = [65.64, 47.89, 51.37, 74.67, 81.20, 93.87]
+    hri = [0.47, 0.18, 35.50, 3.74, 3.69, 0.00]
+
+    results = [
+        {
+            "method": m,
+            "f1": v,
+            "label": f"%{v:.2f}".replace(".", ",")
+        }
+        for m, v in zip(methods, deep)
+    ]
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("YOLO11n F1", "%93,87")
+    c2.metric("Advanced V5 F1", "%81,20")
+    c3.metric("F1 fark\u0131", "12,67 yp")
+
+    base = alt.Chart(alt.Data(values=results)).encode(
+        x=alt.X(
+            "method:N",
+            sort=methods,
+            title=None,
+            axis=alt.Axis(labelAngle=0, labelLimit=160)
+        ),
+        y=alt.Y(
+            "f1:Q",
+            title="Mikro F1 (%)",
+            scale=alt.Scale(domain=[0, 105])
+        )
+    )
+
+    bars = base.mark_bar(cornerRadiusEnd=4).encode(
+        color=alt.condition(
+            alt.datum.method == "YOLO11n",
+            alt.value("#2563eb"),
+            alt.value("#0d9488")
+        ),
+        tooltip=[
+            alt.Tooltip("method:N", title="Yontem"),
+            alt.Tooltip("f1:Q", title="F1 (%)", format=".2f")
+        ]
+    )
+
+    labels = base.mark_text(
+        dy=-9, fontSize=13, fontWeight="bold",
+        color="#14283f"
+    ).encode(text="label:N")
+
+    chart = (bars + labels).properties(height=320)
+
+    chart = chart.configure_axis(
+        labelColor="#334155",
+        titleColor="#334155",
+        labelFontSize=12,
+        titleFontSize=13,
+        gridColor="#dce4ee"
+    )
+
+    st.altair_chart(
+        chart, use_container_width=True, theme=None
+    )
+
+    st.caption(
+        "Kaynak: G\u00fcncellenmi\u015f ekip sunumu, "
+        "sayfa 5 ve 8."
+    )
+
+    st.caption(
+        "Nihai klasik sonu\u00e7lar ba\u011f\u0131ms\u0131z "
+        "k\u00f6r test de\u011fildir. Yeni deney "
+        "dosyalar\u0131 hen\u00fcz do\u011frulanmad\u0131."
+    )
+
+    with st.expander(
+        "Farkl\u0131 veri setine genelleme: HRIPCB",
+        expanded=True
+    ):
+        st.caption(
+            "578 g\u00f6r\u00fcnt\u00fc | 13.970 ortak "
+            "yama | IoU \u2265 0,50"
+        )
+
+        comparison = [
+            {
+                "Y\u00f6ntem": m,
+                "DeepPCB F1": f"%{d:.2f}",
+                "HRIPCB F1": f"%{h:.2f}"
+            }
+            for m, d, h in zip(methods, deep, hri)
+        ]
+
+        generalization_data = [
+            {"method": m, "dataset": dataset, "f1": value}
+            for m, d, h in zip(methods, deep, hri)
+            for dataset, value in [("DeepPCB", d), ("HRIPCB", h)]
+        ]
+
+        generalization_chart = alt.Chart(
+            alt.Data(values=generalization_data)
+        ).mark_bar(cornerRadiusEnd=3).encode(
+            x=alt.X("method:N", sort=methods, title=None,
+                    axis=alt.Axis(labelAngle=0)),
+            xOffset="dataset:N",
+            y=alt.Y("f1:Q", title="Mikro F1 (%)",
+                    scale=alt.Scale(domain=[0, 100])),
+            color=alt.Color(
+                "dataset:N",
+                title="Veri seti",
+                scale=alt.Scale(
+                    domain=["DeepPCB", "HRIPCB"],
+                    range=["#2563eb", "#0d9488"]
+                )
+            ),
+            tooltip=["method:N", "dataset:N",
+                     alt.Tooltip("f1:Q", format=".2f")]
+        ).properties(height=280)
+
+        st.altair_chart(
+            generalization_chart,
+            use_container_width=True
+        )
+
+        st.dataframe(
+            comparison,
+            hide_index=True,
+            use_container_width=True
+        )
+
+        st.caption(
+            "HRIPCB sonu\u00e7lar\u0131nda en iyi klasik "
+            "y\u00f6ntem Optimize K3 (%35,50). "
+            "YOLO11n F1 %0,00. Bu fark\u0131n nedeni "
+            "tek ba\u015f\u0131na renk veya ezberleme "
+            "olarak yorumlanamaz."
+        )
+
+        st.caption(
+            "Kaynak: Ekip taraf\u0131ndan payla\u015f\u0131lan "
+            "d\u0131\u015f veri seti deney sonu\u00e7lar\u0131. "
+            "\u00d6zg\u00fcn deney dosyalar\u0131 hen\u00fcz "
+            "ba\u011f\u0131ms\u0131z do\u011frulanmad\u0131."
+        )
+
+    st.divider()
+
 
 def main():
     st.set_page_config(page_title="DefectVision | Deney paneli", layout="wide", initial_sidebar_state="expanded")
