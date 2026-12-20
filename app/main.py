@@ -293,30 +293,30 @@ def cpu_data():
     return report_csv(DATA_REPORTS / "cpu_comparison_2026-12-18.csv")
 
 def cpu_section(cpu):
-    st.subheader("Ortak CPU benchmark - ilk yöntem sürümleri")
+    st.subheader("Karşılaştırmalı CPU performansı - ilk sürüm")
     if not cpu:
         st.info("Doğrulanmış ortak CPU ölçüm dosyası bulunamadı.")
         return
     table = [{
         "Yöntem": name_method(r.get("method")), "Görüntü": count(r.get("n_images")),
         "Ölçüm": count(r.get("n_measurements")), "Ortalama (ms)": decimal(r.get("mean_ms")),
-        "Medyan (ms)": decimal(r.get("median_ms")), "Türetilmiş FPS": decimal(r.get("fps_from_mean"), 2)
+        "Medyan (ms)": decimal(r.get("median_ms")), "Hesaplanan FPS": decimal(r.get("fps_from_mean"), 2)
     } for r in cpu]
     with st.container(border=True):
         st.dataframe(table, hide_index=True, use_container_width=True)
         bar_chart([{"method": name_method(r.get("method")), "ms": r.get("mean_ms")} for r in cpu],
-                  "method", "ms", "Ortalama CPU çağrı süresi (ms)", color="#0f766e")
-    st.caption("Intel i5-12500H · 16 GB RAM · aynı 30 test ID'si · 3 tekrar (90 ölçüm/yöntem) · "
-               "5 ısınma · 1 thread · batch=1. Okuma ve model yükleme hariç; ön işleme, detect ve son işleme dahil. "
+                  "method", "ms", "Ortalama CPU işlem süresi (ms)", color="#0f766e")
+    st.caption("Intel i5-12500H · 16 GB RAM · aynı 30 test görüntüsü · 3 tekrar (90 ölçüm/yöntem) · "
+               "5 ısınma çalıştırması · Tek iş parçacığı · Parti boyutu: 1. Okuma ve model yükleme hariç; ön işleme, kusur tespiti ve son işleme dahil. "
                "FPS = 1000 / ortalama ms; uçtan uca video FPS'i değildir. "
-               "YOLO güç profili ve klasik OS sürümü ayrı kaydedilmemiştir; fiziksel ölçüm yeniden yapılmadı.")
+               "YOLO güç profili ve klasik yöntemlerin işletim sistemi sürümü ayrı kaydedilmemiştir; fiziksel ölçüm yeniden yapılmadı.")
 
 def performance(rows, mock):
     st.title("Performans")
 
     if not mock:
         updated_comparison()
-        st.subheader("İlk sürüm - kayıtlı performans")
+        st.subheader("İlk sürüm performans analizi")
         st.caption("İlk sürüme ait F1 ve CPU ölçümleri. Yeni klasik varyantların CPU süreleri henüz doğrulanmadı.")
     st.caption("MOCK · kayıtlı sentetik değerlendirme." if mock else "500 resmî temiz test örneği · sınıftan bağımsız ortak kutu değerlendirmesi.")
     selected = st.radio("IoU eşleştirme eşiği", ["Ana · IoU ≥ 0,50", "Ek · IoU > 0,33"], horizontal=True)
@@ -351,17 +351,17 @@ def performance(rows, mock):
                     domain=[0, max(upper * 1.15, 0.001)],
                     color="#64748b"
                 )
-                st.caption("Bu grafik farkli eksen olcegi kullanir. Ozgun F1 degerleri degismez.")
+                st.caption("Grafik, klasik yöntemler arasındaki farkları göstermek için yakınlaştırılmıştır.")
 
         st.caption("Yüzdeler dört ondalıkla gösterilir; özgün CSV değerleri değişmez.")
-        with st.expander("Kayıtlı detect süreleri · ortak benchmark değildir", expanded=False):
+        with st.expander("Kusur tespit süreleri - ayrı test ölçümleri", expanded=False):
             timings = [{"Yöntem": name_method(r.get("method")),
-                        "Ortalama detect (ms)": decimal(r.get("mean_ms")),
-                        "Medyan detect (ms)": decimal(r.get("median_ms"))} for r in selected_rows]
+                        "Ortalama tespit (ms)": decimal(r.get("mean_ms")),
+                        "Medyan tespit (ms)": decimal(r.get("median_ms"))} for r in selected_rows]
             st.dataframe(timings, hide_index=True, use_container_width=True)
             bar_chart([{"method": name_method(r.get("method")), "ms": r.get("mean_ms")} for r in selected_rows],
-                      "method", "ms", "Kayıtlı detect süresi (ms)", color="#64748b")
-            st.caption("Özgün test koşularının süreleri ortak cihaz benchmark ölçümü değildir.")
+                      "method", "ms", "Kusur tespit süresi (ms)", color="#64748b")
+            st.caption("Bu süreler ortak CPU performans ölçümlerinden ayrı değerlendirilmelidir.")
     if not mock:
         cpu_section(cpu_data())
 
@@ -389,7 +389,7 @@ def overview(rows, mock, settings, defaults):
             with st.container(border=True):
                 st.markdown(f"**{title}**")
     updated_comparison()
-    with st.expander("İlk sürüm - kayıtlı başarı ve hız", expanded=False):
+    with st.expander('Başlangıç yöntemleri: Başarı ve işlem süresi', expanded=False):
         st.caption("Bu ölçümler ilk yöntem sürümlerine aittir.")
         st.subheader("Başarı ve hız")
         main_rows = metric_rows(rows, "clean", 0.5)
@@ -423,12 +423,12 @@ def stage_panel(bundle, sample_id, method):
         return
     stages = ordered_stages(bundle["stages"], sample_id)
     if not stages:
-        st.info("Bu örnek için kayıtlı aşama yok.")
+        st.caption("Bu örnek için kayıtlı işlem görseli bulunmuyor.")
         return
     if bundle["stage_root"] is None:
         st.warning("Stage index mevcut fakat ilgili görüntü yolları doğrulanamadı. Gelişmiş ayarlardan kontrol edin.")
         return
-    st.caption(f"Referans → test → mutlak fark → eşikleme → morfoloji. Bu koşulda {len(bundle['stages'])} kayıtlı aşama, "
+    st.caption(f"Referans → test → mutlak fark → eşikleme → morfoloji. Bu koşulda {len(bundle['stages'])} kayıtlı işlem görseli, "
                f"{len({r.get('sample_id') for r in bundle['stages']})} örnek. Canlı işlem yapılmaz.")
     for start in range(0, len(stages), 3):
         cols = st.columns(3)
@@ -474,7 +474,7 @@ def pcb_review(bundle, condition, method, mock):
     toggles = st.columns(3)
     show_gt = toggles[0].checkbox("GT kutularını göster", value=True, key="show_gt")
     labels = toggles[1].checkbox("Kutu etiketleri", value=True, key="show_labels")
-    classic_labels = toggles[2].checkbox("Klasik kutu yazıları", value=False, key="show_classic_labels", disabled=not labels)
+    classic_labels = toggles[2].checkbox("Klasik tahmin etiketleri", value=False, key="show_classic_labels", disabled=not labels)
     st.caption("Yeşil: GT · Kırmızı: klasik · Mavi: YOLO. "
                "Klasik kutular sınıf etiketi taşımaz. İngilizce kutu adlarının Türkçe karşılıkları Genel bakış'tadır.")
     if condition in ROBUST_CONDITIONS:
@@ -491,23 +491,23 @@ def pcb_review(bundle, condition, method, mock):
     classic_img, classic_error = overlay(test, classic_record, "classical", gt_boxes, show_gt, labels, classic_labels)
     yolo_img, yolo_error = overlay(test, yolo_record, "yolo", gt_boxes, show_gt, labels, classic_labels)
     # Tüm kutular özgün piksel uzayında çizilir, dört görüntü aynı ölçekte sunulur.
-    _, c1, c2, _ = st.columns([1, 1.4, 1.4, 1])
+    c1, c2 = st.columns(2)
     with c1:
         image_panel("Referans PCB", reference, "Sağlam şablon", ref_error)
     with c2:
-        image_panel("Test PCB / Gerçek kusurlar (GT)", gt_image, box_note(gt, "GT kutusu"), gt_error or test_error)
-    _, c3, c4, _ = st.columns([1, 1.4, 1.4, 1])
+        image_panel("Test PCB (GT)", gt_image, box_note(gt, "GT kutusu"), gt_error or test_error)
+    c3, c4 = st.columns(2)
     with c3:
-        image_panel(f"Klasik · {name_method(method)}", classic_img, box_note(classic_record), classic_error)
+        image_panel(f"Klasik · {name_method(method)}", classic_img, box_note(classic_record, "tahmin"), classic_error)
     with c4:
-        image_panel("YOLO11n", yolo_img, box_note(yolo_record), yolo_error)
+        image_panel("YOLO11n", yolo_img, box_note(yolo_record, "tahmin"), yolo_error)
     with st.expander("YOLO sınıfları ve güven skorları", expanded=False):
         if successful(yolo_record):
             boxes = yolo_record.get("boxes", [])
             if boxes:
                 st.dataframe([{"Kusur": name_class(b.get("class_id")),
-                               "Güven": decimal(b.get("confidence"), 3),
-                               "Kutu (xyxy)": str(b.get("bbox"))} for b in boxes],
+                               "Güven skoru": decimal(b.get("confidence"), 3),
+                               "Kutu (xyxy)": ", ".join(f"{float(v):.2f}" for v in b["bbox"]) if b.get("bbox") else "—"} for b in boxes],
                              hide_index=True, use_container_width=True)
             else:
                 st.info("Kayıtlı başarılı tahminde kutu yok.")
@@ -518,16 +518,17 @@ def pcb_review(bundle, condition, method, mock):
 def classical_page(bundle, method, condition, mock):
     st.title("Klasik yöntemler")
 
-    st.info("Asagidaki gorseller ilk klasik yontem surumlerine aittir.")
+    st.caption("Aşağıdaki görseller ve kayıtlı parametreler ilk klasik yöntem sürümlerine aittir.")
     with st.expander("Güncellenen klasik yöntemler", expanded=True):
         st.markdown("""
-- **Optimize K1:** Toleransli fark, alan ve geometri filtresi.
-- **Optimize K2:** 3x3 Gauss filtresi, fark ve esikleme.
-- **Optimize K3:** Simetrik fark, 5x5 kapama ve acma.
-- **Advanced V3:** Cift esik, kutu genisletme ve sekil filtreleme.
-- **Advanced V5:** V3 + dusuk yogunluklu fark bolgelerinin elenmesi (0.19).
+- **Optimize K1:** Toleranslı fark, alan ve geometri filtresi.
+- **Optimize K2:** 3×3 Gauss filtresi, fark ve eşikleme.
+- **Optimize K3:** Simetrik fark, 5×5 kapama ve açma.
+- **Advanced V3:** Çift eşik, kutu genişletme ve şekil filtreleme.
+- **Advanced V5:** V3 + düşük yoğunluklu fark bölgelerinin elenmesi (0,19).
         """)
-        st.caption("Kaynak: Guncellenmis ekip sunumu, sayfa 4.")
+        st.caption('Kaynak: Proje kapsamında geliştirilen klasik yöntemler.')
+    st.subheader("İlk sürüm yöntem analizi")
     st.markdown("**K1:** mutlak fark + eşikleme + bağlı bileşenler. **K2:** 3×3 Gauss filtresi ekler. "
                 "**K3:** 3×3 morfolojik kapama kullanır.")
     if not mock:
@@ -535,19 +536,58 @@ def classical_page(bundle, method, condition, mock):
         config = report_json(config_path)
         if config:
             cols = st.columns(3)
-            cols[0].metric("Seçili yöntem", name_method(method))
+            cols[0].metric("Seçili ilk sürüm", name_method(method))
             cols[1].metric("Eşik", config.get("threshold", "—"))
             cols[2].metric("Min. alan (px²)", config.get("min_area", "—"))
-            with st.expander("Dondurulmuş yöntem parametreleri", expanded=False):
-                st.json(config)
-        st.subheader("Validation · 200 örnek")
+            with st.expander("Yöntem parametreleri (İlk sürüm)", expanded=False):
+                parameter_names = {
+                    "variant": "Yöntem",
+                    "threshold": "Eşik değeri",
+                    "min_area": "Minimum alan (px²)",
+                    "connectivity": "Piksel bağlantısı",
+                    "padding": "Kutu genişletme (px)",
+                    "grayscale": "Gri tonlama",
+                    "gaussian_enabled": "Gauss filtresi",
+                    "gaussian_kernel": "Gauss çekirdeği",
+                    "gaussian_sigma": "Gauss sigma",
+                    "morphology_enabled": "Morfolojik işlem",
+                    "morphology_operation": "İşlem türü",
+                    "morphology_kernel": "Morfoloji çekirdeği",
+                    "roi": "ROI"
+                }
+
+                def display_parameter(value):
+                    if isinstance(value, bool):
+                        return "Etkin" if value else "Kapalı"
+                    if value is None:
+                        return "Tanımlı değil"
+                    if isinstance(value, (list, tuple)):
+                        return " × ".join(map(str, value))
+                    if value == "closing":
+                        return "Kapama"
+                    if value == "opening":
+                        return "Açma"
+                    return str(value)
+
+                st.dataframe(
+                    [
+                        {
+                            "Parametre": parameter_names.get(key, key),
+                            "Değer": display_parameter(value)
+                        }
+                        for key, value in config.items()
+                    ],
+                    hide_index=True,
+                    use_container_width=True
+                )
+        st.subheader("İlk sürüm - Doğrulama · 200 örnek")
         k1 = report_csv(DATA_REPORTS / "k1_validation_2026-12-17.csv")
         k1 = [r for r in k1 if number(r.get("iou_threshold")) == 0.5 and r.get("status") == "complete"]
         if k1:
             plot = [{"label": f"Eşik {r['threshold']} / Alan {r['min_area']}", "f1": r.get("f1")} for r in k1]
             with st.container(border=True):
-                st.markdown("**K1 · dokuz parametre adayı**")
-                bar_chart(plot, "label", "f1", "Mikro F1@0,50", color="#64748b")
+                st.markdown("**K1 parametre optimizasyonu**")
+                bar_chart(plot, "label", "f1", "Mikro F1 (IoU ≥ 0,50)", color="#64748b")
                 st.dataframe([{"Eşik": count(r["threshold"]), "Min. alan": count(r["min_area"]),
                                "Mikro F1": pct(r["f1"]), "Recall": pct(r["recall"]),
                                "FP": count(r["fp"])} for r in k1], use_container_width=True, hide_index=True)
@@ -563,13 +603,13 @@ def classical_page(bundle, method, condition, mock):
                                    "tp": r.get("tp"), "fp": r.get("fp"), "fn": r.get("fn")})
             with st.container(border=True):
                 st.markdown("**Ortak eşik ve alanda aday karşılaştırması**")
-                bar_chart(candidates, "Aday", "f1", "Validation mikro F1@0,50")
+                bar_chart(candidates, "Aday", "f1", "Doğrulama mikro F1 (IoU ≥ 0,50)")
                 st.dataframe([{"Aday": r["Aday"], "Mikro F1": pct(r["f1"]),
                                "Precision": pct(r["precision"]), "Recall": pct(r["recall"]),
                                "TP": count(r["tp"]), "FP": count(r["fp"]), "FN": count(r["fn"])}
                               for r in candidates], use_container_width=True, hide_index=True)
-                st.success(f"Validation seçimi: {freeze.get('selected', '—')}. {freeze.get('reason', '')}")
-                st.caption("Seçim testten önce validation ile yapıldı; test sonuçlarıyla parametre değişmedi.")
+                st.caption(f"İlk sürüm doğrulama seçimi: {freeze.get('selected', '—')}. {freeze.get('reason', '')}")
+                st.caption("İlk sürümün parametreleri testten önce doğrulama kümesiyle seçildi. Sonraki klasik geliştirmeler ilk test sonuçlarından dolaylı olarak etkilenmiştir.")
     sample_id = sample_picker(bundle, condition, method, "classical")
     if sample_id:
         stage_panel(bundle, sample_id, method)
@@ -623,10 +663,10 @@ def yolo_page(mock):
 def robustness_page(rows, mock, defaults, settings, paths):
     st.title("Dayanıklılık analizi")
 
-    st.info("Bu deney ilk K3-Closing surumu ve YOLO11n ile yapilmistir. Yeni klasik varyantlar icin olcum mevcut degildir.")
+    st.caption("Bu deney ilk K3-Closing sürümü ve YOLO11n ile yapılmıştır. Yeni klasik varyantlar için ölçüm mevcut değildir.")
     st.caption("MOCK · sentetik dayanıklılık kayıtları." if mock else
-               "Aynı 50 resmî test örneği · aynı ROI [8,8,632,632] · seed 42 · "
-               "referans sabit; sadece test görüntüsü dönüşür.")
+               "Aynı 50 resmî test örneği · aynı ROI [8,8,632,632] · rastgelelik tohumu: 42 · "
+               "referans sabit; dönüşümler yalnızca test görüntüsüne uygulanır.")
     threshold = 0.5 if st.radio("Eşleştirme eşiği", ["Ana · IoU ≥ 0,50","Ek · IoU > 0,33"],
                                 horizontal=True, key="robust_threshold").startswith("Ana") else 0.33
     selected = [r for condition in ROBUST_CONDITIONS for r in metric_rows(rows, condition, threshold, mock)]
@@ -644,10 +684,10 @@ def robustness_page(rows, mock, defaults, settings, paths):
         plot = alt.Chart(alt.Data(values=chart)).mark_bar().encode(
             x=alt.X("condition:N", title=None, sort=[CONDITIONS[x] for x in ROBUST_CONDITIONS],
                     axis=alt.Axis(labelAngle=0, labelLimit=200)),
-            y=alt.Y("f1:Q", title="Mikro F1 (0–1)", scale=alt.Scale(domain=[0,1], nice=False)),
+            y=alt.Y("f1:Q", title="Mikro F1 (%)", axis=alt.Axis(format=".0%"), scale=alt.Scale(domain=[0,1], nice=False)),
             color=alt.Color("method:N", title="Yöntem",
                             scale=alt.Scale(domain=["K3-Closing","YOLO11n"], range=["#64748b","#2563eb"])),
-            tooltip=["condition:N","method:N",alt.Tooltip("f1:Q",format=".6f")],
+            tooltip=["condition:N","method:N",alt.Tooltip("f1:Q",format=".4%")],
         ).properties(height=260)
         if hasattr(alt, "XOffset"):
             plot = plot.encode(xOffset=alt.XOffset("method:N", sort=["K3-Closing","YOLO11n"]))
@@ -676,16 +716,16 @@ def robustness_page(rows, mock, defaults, settings, paths):
                               "F1 düşüşü (yüzde puan)": f"{(old-new)*100:+.4f}"})
         st.subheader("Temiz alt kümeye göre F1 değişimi")
         st.dataframe(drops, use_container_width=True, hide_index=True)
-        st.caption("Pozitif değer düşüş, negatif değer artış demektir. Alt küme ana 500 test sonuçlarıyla karıştırılmaz.")
+        st.caption("Pozitif değer düşüş, negatif değer artış demektir. Karşılaştırmalar aynı 50 test örneği üzerinden yapılmıştır.")
     else:
         st.warning("Yerel eşleştirilmiş deney metadata doğrulanmadı; F1 düşüşü gösterilmiyor.")
-    st.info("500 test örneğinin 462'si ROI için uygun, 38'i dışlandı; seed 42 ile 50 seçildi. "
+    st.caption("500 test örneğinin 462'si ROI için uygun, 38'i dışlandı; rastgelelik tohumu: 42 ile 50 seçildi. "
             "Her koşulda 300 GT kutusu. Kaydırmada x/y +3 px ve GT birlikte taşınır; parlaklıkta yalnız piksel ×0,8; "
             "sınır kusurlarına veya gerçek fabrika koşullarına genelleme yapılmaz." if not mock else
             "MOCK sonuçları gerçek deney sonucu değildir.")
     if mock:
         return
-    st.subheader("Aynı PCB · üç koşul")
+    st.subheader("Deney koşullarının görsel karşılaştırması")
     bundles = {c: load_bundle(merge_profile(defaults, settings, c, "K3"), c, "K3", quiet=True, stages=False)
                for c in ROBUST_CONDITIONS}
     if not same_scope([b["ids"] for b in bundles.values()]):
@@ -695,7 +735,7 @@ def robustness_page(rows, mock, defaults, settings, paths):
     if len(ids) != 50:
         st.warning(f"Beklenen 50 ortak örnek yerine {len(ids)} bulundu.")
         return
-    sample_id = st.selectbox("Ortak dayanıklılık örneği", ids, key="paired_sample")
+    sample_id = st.selectbox("İncelenecek PCB örneği", ids, key="paired_sample")
     overlay_kind = st.radio("Görüntü katmanı", ["GT", "K3-Closing", "YOLO11n"], horizontal=True)
     cols = st.columns(3)
     for col, condition in zip(cols, ROBUST_CONDITIONS):
@@ -715,6 +755,7 @@ def robustness_page(rows, mock, defaults, settings, paths):
 
 def error_page(mock, defaults, settings):
     st.title("Hata analizi")
+    st.caption("Kayitli hata analizi gorsellerinin inceleme onayi henuz dogrulanmamistir.")
 
     st.caption("İlk K3-Closing sürümüne ait hata analizi.")
     if mock:
@@ -808,7 +849,7 @@ def error_page(mock, defaults, settings):
                "Özgün kutular, GT ve resmî test sonuçları değişmedi. Durum: ortak hata analizi kapandı; tüm proje kabulü değildir.")
 
 def updated_comparison():
-    st.subheader("Nihai y\u00f6ntem kar\u015f\u0131la\u015ft\u0131rmas\u0131")
+    st.subheader('Karşılaştırmalı yöntem performansı')
     st.caption(
         "DeepPCB | 500 test g\u00f6r\u00fcnt\u00fcs\u00fc | "
         "3.140 ger\u00e7ek kusur | IoU \u2265 0,50"
@@ -834,7 +875,7 @@ def updated_comparison():
     c1, c2, c3 = st.columns(3)
     c1.metric("YOLO11n F1", "%93,87")
     c2.metric("Advanced V5 F1", "%81,20")
-    c3.metric("F1 fark\u0131", "12,67 yp")
+    c3.metric("F1 farkı (yüzde puan)", "12,67")
 
     base = alt.Chart(alt.Data(values=results)).encode(
         x=alt.X(
@@ -882,18 +923,15 @@ def updated_comparison():
     )
 
     st.caption(
-        "Kaynak: G\u00fcncellenmi\u015f ekip sunumu, "
-        "sayfa 5 ve 8."
+        'Kaynak: Proje deney sonuçları (ekip tarafından raporlanan).'
     )
 
     st.caption(
-        "Nihai klasik sonu\u00e7lar ba\u011f\u0131ms\u0131z "
-        "k\u00f6r test de\u011fildir. Yeni deney "
-        "dosyalar\u0131 hen\u00fcz do\u011frulanmad\u0131."
+        'Güncel klasik yöntem sonuçları bağımsız kör test niteliğinde değildir. Özgün deney dosyaları henüz doğrulanmamıştır.'
     )
 
     with st.expander(
-        "Farkl\u0131 veri setine genelleme: HRIPCB",
+        'Veri setleri arası genelleme analizi: HRIPCB',
         expanded=True
     ):
         st.caption(
@@ -920,7 +958,7 @@ def updated_comparison():
             alt.Data(values=generalization_data)
         ).mark_bar(cornerRadiusEnd=3).encode(
             x=alt.X("method:N", sort=methods, title=None,
-                    axis=alt.Axis(labelAngle=0)),
+                    axis=alt.Axis(labelAngle=-35, labelOverlap=False, labelLimit=160)),
             xOffset="dataset:N",
             y=alt.Y("f1:Q", title="Mikro F1 (%)",
                     scale=alt.Scale(domain=[0, 100])),
