@@ -500,5 +500,126 @@ class TestROI(unittest.TestCase):
                 np.testing.assert_array_equal(stages[key], original)
 
 
+class TestCandidateIntegration(unittest.TestCase):
+    def setUp(self):
+        self.ref = np.zeros((20, 24), dtype=np.uint8)
+        self.img = self.ref.copy()
+        self.k3 = dict(TEST_CONFIG, variant="K3", morphology_enabled=True,
+                       morphology_operation="closing_opening")
+
+    def test_missing_and_null_max_area_are_equivalent(self):
+        self.img[4:14, 2:20] = 255
+        k2 = dict(TEST_CONFIG, variant="K2", gaussian_enabled=True)
+        for cfg in (TEST_CONFIG, k2, dict(self.k3, morphology_operation="closing"),
+                    dict(self.k3, morphology_operation="opening")):
+            with self.subTest(variant=cfg["variant"], op=cfg["morphology_operation"]):
+                original, stages = detect(self.ref, self.img, dict(cfg))
+                current, actual = detect(self.ref, self.img, dict(cfg, max_area=None))
+                self.assertTrue(original)
+                self.assertEqual(original, current)
+                for key in stages:
+                    np.testing.assert_array_equal(stages[key], actual[key])
+
+    def test_max_area_validation(self):
+        for value in (True, False, 0, -1, 4, 5.0, "5"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "max_area"):
+                detect(self.ref, self.img, dict(TEST_CONFIG, max_area=value))
+
+    def test_inclusive_area_limits(self):
+        for i, area in enumerate((4, 5, 6, 7)):
+            self.img[2 + 3*i, 1:1+area] = 255
+        boxes, _ = detect(self.ref, self.img, dict(TEST_CONFIG, max_area=6))
+        self.assertEqual([b["bbox"] for b in boxes], [[1, 5, 6, 6], [1, 8, 7, 9]])
+
+    def test_exact_component_area_before_padding_and_image_clip(self):
+        self.img[15:, 19:] = np.eye(5, dtype=np.uint8) * 255
+        cfg = dict(TEST_CONFIG, max_area=5, padding=3)
+        boxes, _ = detect(self.ref, self.img, cfg)
+        self.assertEqual([b["bbox"] for b in boxes], [[16, 12, 24, 20]])
+
+    def test_closing_then_opening_preserves_binary(self):
+        self.img[5:10, 4:6] = 255
+        self.img[5:10, 7:9] = 255
+        self.img[15, 15] = 255
+        boxes, stages = detect(self.ref, self.img, self.k3)
+        expected = self.ref.copy()
+        expected[5:10, 4:9] = 255
+        np.testing.assert_array_equal(stages["binary"], self.img)
+        np.testing.assert_array_equal(stages["cleaned"], expected)
+        self.assertEqual([b["bbox"] for b in boxes], [[4, 5, 9, 10]])
+
+    def test_max_area_after_closing_opening(self):
+        self.img[5:10, 4:9] = 255
+        self.img[7, 6] = 0
+        boxes, stages = detect(self.ref, self.img, dict(self.k3, max_area=24))
+        self.assertEqual(cv2.countNonZero(stages["cleaned"]), 25)
+        self.assertEqual(boxes, [])
+
+    def test_roi_mask_and_padded_box_for_sequence(self):
+        self.img[:7, :8] = 255
+        self.img[14:, 18:] = 255
+        cfg = dict(self.k3, roi=[1, 1, 16, 13], padding=12, morphology_kernel=[5, 5])
+        boxes, stages = detect(self.ref, self.img, cfg)
+        self.assertEqual([b["bbox"] for b in boxes], [[1, 1, 16, 13]])
+        for key in ("difference", "binary", "cleaned"):
+            mask = stages[key].copy()
+            mask[1:13, 1:16] = 0
+            self.assertFalse(mask.any())
+
+    def test_sequence_only_for_k3(self):
+        for cfg in (dict(TEST_CONFIG), dict(TEST_CONFIG, variant="K2", gaussian_enabled=True)):
+            with self.assertRaises(ValueError):
+                detect(self.ref, self.img, dict(cfg, morphology_operation="closing_opening"))
+
+
+class TestTeamOptions(unittest.TestCase):
+    def setUp(self):
+        self.ref = np.zeros((64, 80), dtype=np.uint8)
+        self.img = self.ref.copy()
+
+    def boxes(self, **options):
+        result, _ = detect(self.ref, self.img, dict(TEST_CONFIG, **options))
+        return [b["bbox"] for b in result]
+
+    def test_local_tolerance_rejects_one_pixel_edge_motion(self):
+        self.ref[:, 20:] = 255
+        self.img[:, 21:] = 255
+        self.assertEqual(self.boxes(), [[20, 0, 21, 64]])
+        self.assertEqual(self.boxes(difference_mode="tolerant_3x3"), [])
+        self.img[10:14, 5:9] = 255
+        self.assertEqual(self.boxes(difference_mode="tolerant_3x3"), [[5, 10, 9, 14]])
+
+    def test_symmetric_tolerance_detects_missing_thin_trace(self):
+        self.ref[10:30, 15] = 255
+        self.assertEqual(self.boxes(difference_mode="tolerant_3x3"), [])
+        self.assertEqual(self.boxes(difference_mode="symmetric_3x3"), [[15, 10, 16, 30]])
+
+    def test_merge_gap_is_inclusive_and_before_padding(self):
+        for x in (10, 16, 22, 29):
+            self.img[12:15, x:x+3] = 255
+        self.assertEqual(self.boxes(merge_gap=3, padding=2, max_area=9),
+                         [[8, 10, 27, 17], [27, 10, 34, 17]])
+
+    def test_geometry_uses_padded_dimensions(self):
+        self.img[20:24, 20:32] = 255
+        self.assertEqual(self.boxes(padding=2, max_padded_aspect=2, max_padded_side=16),
+                         [[18, 18, 34, 26]])
+        self.assertEqual(self.boxes(padding=2, max_padded_aspect=1.99), [])
+        self.assertEqual(self.boxes(padding=2, max_padded_side=15), [])
+
+    def test_dynamic_padding_and_roi(self):
+        self.img[20:30, 20:40] = 255
+        self.assertEqual(self.boxes(dynamic_padding=True), [[10, 10, 50, 40]])
+        self.assertEqual(self.boxes(dynamic_padding=True, roi=[15, 15, 45, 35]),
+                         [[15, 15, 45, 35]])
+
+    def test_invalid_options(self):
+        for key, value in (("dynamic_padding", 1), ("merge_gap", -1), ("merge_gap", True),
+                           ("max_padded_side", 0), ("max_padded_aspect", float("nan")),
+                           ("max_padded_aspect", 0.9), ("difference_mode", "unknown")):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.boxes(**{key: value})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -30,7 +30,11 @@ def _to_gray(image: np.ndarray) -> np.ndarray:
     return cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
 
-_MORPH_OPS = {"opening": cv2.MORPH_OPEN, "closing": cv2.MORPH_CLOSE}
+_MORPH_OPS = {
+    "opening": (cv2.MORPH_OPEN,),
+    "closing": (cv2.MORPH_CLOSE,),
+    "closing_opening": (cv2.MORPH_CLOSE, cv2.MORPH_OPEN),
+}
 
 
 def _validate_config(config: dict) -> None:
@@ -56,7 +60,7 @@ def _validate_config(config: dict) -> None:
     operation = config.get("morphology_operation")
     if variant == "K3":
         if not isinstance(operation, str) or operation not in _MORPH_OPS:
-            raise ValueError("morphology_operation opening veya closing olmalıdır.")
+            raise ValueError("morphology_operation opening, closing veya closing_opening olmalıdır.")
     elif operation is not None:
         raise ValueError("K1 ve K2 için morphology_operation boş olmalıdır.")
 
@@ -81,8 +85,89 @@ def _validate_config(config: dict) -> None:
         raise ValueError("threshold 0 ile 255 arasında olmalıdır.")
     if config["min_area"] < 1 or config["padding"] < 0:
         raise ValueError("min_area pozitif, padding sıfır veya pozitif olmalıdır.")
+    density = config.get("min_component_density")
+    if density is not None:
+        if type(density) not in (int, float) or not 0 <= density <= 1:
+            raise ValueError("Invalid min_component_density.")
+        if variant != "K1":
+            raise ValueError("Component density is supported only for K1.")
+    low = config.get("hysteresis_low")
+    if low is not None:
+        if type(low) is not int or not 0 <= low < config["threshold"]:
+            raise ValueError("Invalid hysteresis_low.")
+        if variant != "K1":
+            raise ValueError("Hysteresis is supported only for K1.")
+    max_area = config.get("max_area")
+    if max_area is not None and (type(max_area) is not int or max_area < config["min_area"]):
+        raise ValueError("max_area boş veya en az min_area kadar bir tamsayı olmalıdır.")
     if config["connectivity"] not in (4, 8):
         raise ValueError("connectivity 4 veya 8 olmalıdır.")
+    if config.get("difference_mode", "absolute") not in ("absolute", "tolerant_3x3", "symmetric_3x3"):
+        raise ValueError("Geçersiz difference_mode.")
+    gap = config.get("merge_gap")
+    if gap is not None and (type(gap) is not int or gap < 0):
+        raise ValueError("merge_gap negatif olmayan bir tamsayı olmalıdır.")
+    if type(config.get("dynamic_padding", False)) is not bool:
+        raise ValueError("dynamic_padding mantıksal değer olmalıdır.")
+    side = config.get("max_padded_side")
+    if side is not None and (type(side) is not int or side < 1):
+        raise ValueError("max_padded_side pozitif tamsayı olmalıdır.")
+    ratio = config.get("max_padded_aspect")
+    if ratio is not None and (type(ratio) not in (int, float) or not 1 <= ratio < float("inf")):
+        raise ValueError("max_padded_aspect en az 1 ve sonlu olmalıdır.")
+
+
+def _difference(reference, inspected, mode):
+    """Tolerans modunda referansın yerel gri değer aralığına uzaklığı ölç."""
+    if mode == "absolute":
+        return cv2.absdiff(reference, inspected)
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+
+    def deviation(a, b):
+        return cv2.max(
+            cv2.subtract(b, cv2.dilate(a, kernel)),
+            cv2.subtract(cv2.erode(a, kernel), b),
+        )
+
+    difference = deviation(reference, inspected)
+    if mode == "symmetric_3x3":
+        difference = cv2.max(difference, deviation(inspected, reference))
+    return difference
+
+
+def _hysteresis_binary(difference, low, high, connectivity):
+    """Keep weak components containing at least one strong pixel."""
+    weak = (difference > low).astype(np.uint8)
+    strong = difference > high
+
+    count, labels = cv2.connectedComponents(
+        weak, connectivity=connectivity
+    )
+
+    keep = np.zeros(count, dtype=np.uint8)
+    keep[np.unique(labels[strong])] = 255
+    keep[0] = 0
+
+    return keep[labels]
+
+
+def _merge_nearby(rectangles, gap):
+    """Padding öncesinde iki eksende de en fazla gap piksel uzaklıktaki kutuları birleştir."""
+    merged = []
+    for x, y, w, h in rectangles:
+        right, bottom = x + w, y + h
+        index = 0
+        while index < len(merged):
+            a, b, u, v = merged[index]
+            if max(a - right, x - u, b - bottom, y - v) <= gap:
+                x, y = min(x, a), min(y, b)
+                right, bottom = max(right, u), max(bottom, v)
+                merged.pop(index)
+                index = 0  # Genişleyen sınır daha önceki kutulara da yaklaşabilir.
+            else:
+                index += 1
+        merged.append((x, y, right, bottom))
+    return [(x, y, u - x, v - y) for x, y, u, v in merged]
 
 
 def detect(reference: np.ndarray, inspected: np.ndarray, config: dict) -> tuple[list, dict]:
@@ -120,34 +205,64 @@ def detect_with_stats(reference, inspected, config):
         sigma = config["gaussian_sigma"]
         ref_input = cv2.GaussianBlur(reference_gray, kernel, sigma)
         test_input = cv2.GaussianBlur(test_gray, kernel, sigma)
-    difference = cv2.absdiff(ref_input, test_input)
+    difference = _difference(ref_input, test_input, config.get("difference_mode", "absolute"))
     if roi is not None:
         _zero_outside(difference, roi)
-    _, binary = cv2.threshold(difference, config["threshold"], 255, cv2.THRESH_BINARY)
+    if config.get("hysteresis_low") is None:
+        _, binary = cv2.threshold(
+            difference, config["threshold"], 255, cv2.THRESH_BINARY
+        )
+    else:
+        binary = _hysteresis_binary(
+            difference,
+            config["hysteresis_low"],
+            config["threshold"],
+            config["connectivity"],
+        )
 
     cleaned = None
     if config["morphology_enabled"]:
         kernel = cv2.getStructuringElement(cv2.MORPH_RECT, tuple(config["morphology_kernel"]))
-        cleaned = cv2.morphologyEx(binary, _MORPH_OPS[config["morphology_operation"]], kernel)
-        if roi is not None:
-            _zero_outside(cleaned, roi)
+        cleaned = binary
+        for operation in _MORPH_OPS[config["morphology_operation"]]:
+            cleaned = cv2.morphologyEx(cleaned, operation, kernel)
+            if roi is not None:
+                _zero_outside(cleaned, roi)
 
     _, _, stats, _ = cv2.connectedComponentsWithStats(
         binary if cleaned is None else cleaned, connectivity=config["connectivity"]
     )
     n_clipped = 0
-    padding = config["padding"]
+    dynamic = config.get("dynamic_padding", False)
+    max_side = config.get("max_padded_side")
+    max_aspect = config.get("max_padded_aspect")
+    max_area = config.get("max_area")
     boxes = []
     # İlk satır arka plan. Alan, kutunun değil bileşenin piksel sayısıdır.
-    for x, y, w, h, area in stats[1:].tolist():
-        if area < config["min_area"]:
-            continue
+    min_density = config.get("min_component_density")
+    rectangles = [
+        (x, y, w, h) for x, y, w, h, area in stats[1:].tolist()
+        if area >= config["min_area"]
+        and (max_area is None or area <= max_area)
+        and (min_density is None or area / (w * h) >= min_density)
+    ]
+    if config.get("merge_gap") is not None:
+        rectangles = _merge_nearby(rectangles, config["merge_gap"])
+    for x, y, w, h in rectangles:
+        padding = max(6, min(13, round(12 - 0.12 * max(w, h)))) if dynamic else config["padding"]
         bbox = [
             max(0, x - padding),
             max(0, y - padding),
             min(width, x + w + padding),
             min(height, y + h + padding),
         ]
+        # Geometri sınırları görüntüye sığdırılmış, padding uygulanmış kutuya aittir.
+        if max_side is not None or max_aspect is not None:
+            short, long = sorted((bbox[2] - bbox[0], bbox[3] - bbox[1]))
+            if max_side is not None and long > max_side:
+                continue
+            if max_aspect is not None and long > max_aspect * short:
+                continue
         if roi is not None:
             clipped = [max(x1, bbox[0]), max(y1, bbox[1]), min(x2, bbox[2]), min(y2, bbox[3])]
             if clipped[0] >= clipped[2] or clipped[1] >= clipped[3]:
