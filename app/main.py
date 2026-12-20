@@ -563,11 +563,10 @@ def yolo_page(mock):
     cols = st.columns(3)
     cols[0].metric("mAP50", pct(classified.get("map50"), 2))
     cols[1].metric("mAP50–95", pct(classified.get("map50_95"), 2))
-    cols[2].metric("Çalışma confidence", decimal(record.get("operating_confidence"), 2))
-    st.caption("PR #32'nin sınıflı değerlendirme sonuçları. mAP ortak sınıftan bağımsız mikro F1 değildir; "
-               "mAP değerleri yöntem sahibinin raporundan okunur, bu panelde yeniden hesaplanmaz.")
+    cols[2].metric("Güven eşiği", decimal(record.get("operating_confidence"), 2))
+    st.caption("YOLO11n test kaydında mAP sınıfları dikkate alır. Ortak mikro F1 yalnız konumu ölçer.")
     if record.get("approval_status") == "unconfirmed":
-        st.caption("Model onayı kaynağında unconfirmed olarak kayıtlıdır; proje kabulü iddia edilmez.")
+        st.caption("YOLO11n test kaydında model onayı henüz doğrulanmamış.")
     class_rows = report_csv(YOLO_REPORTS / "yolo11n_test_per_class.csv")
     st.subheader("Sınıf bazında başarı")
     if class_rows:
@@ -785,6 +784,23 @@ def error_page(mock, defaults, settings):
 def main():
     st.set_page_config(page_title="DefectVision | Deney paneli", layout="wide", initial_sidebar_state="expanded")
     st.markdown(CSS, unsafe_allow_html=True)
+    from app.final_dashboard import show as final_show
+
+    final_show()
+    return
+
+    from app.optimized_panel import show
+
+    experiment_view = st.sidebar.radio(
+        "Deney grubu",
+        ["Güncel optimizasyon", "Orijinal PRD deneyleri"],
+        key="experiment_view"
+    )
+
+    if experiment_view == "Güncel optimizasyon":
+        show()
+        return
+
     defaults = default_profiles(ROOT)
     settings = load_settings()
     original_settings = json.dumps(settings, sort_keys=True, ensure_ascii=False)
