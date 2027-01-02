@@ -26,53 +26,12 @@ Proje kapsamında farklı kusur tespit yöntemleri geliştirilmiş; yöntemler t
 
 ## Proje Ekibi ve Görev Dağılımı
 
-| Ekip Üyesi | Sorumluluk Alanı |
-|---|---|
-| Zeynep Işıl Pelit | Veri seti hazırlama ve ortak değerlendirme sistemi |
-| Beyza Ayan | Klasik görüntü işleme ve algoritma optimizasyonu |
-| Nisanur Gören | YOLO tabanlı kusur tespiti ve model eğitimi |
-| Elif Nur Aydın | Dayanıklılık analizi ve kullanıcı arayüzü |
-
-### Zeynep Işıl Pelit — Veri Hazırlama ve Değerlendirme
-
-- DeepPCB veri setinin hazırlanması ve doğrulanması.
-- Eğitim, doğrulama ve test kümelerinin oluşturulması.
-- Kusur etiketlerinin ortak formata dönüştürülmesi.
-- YOLO veri formatının hazırlanması.
-- IoU tabanlı ortak değerlendirme sisteminin geliştirilmesi.
-- Precision, Recall ve F1 metriklerinin hesaplanması.
-- Veri bütünlüğü ve veri sızıntısı risklerinin incelenmesi.
-
-### Beyza Ayan — Klasik Görüntü İşleme
-
-- K1, K2 ve K3 kusur tespit yöntemlerinin geliştirilmesi.
-- Gri seviyeye dönüştürme, fark alma ve eşikleme işlemleri.
-- Gaussian filtreleme ve morfolojik işlemlerin uygulanması.
-- Bağlı bileşen analizi ve bounding box oluşturulması.
-- Toleranslı fark alma ve geometrik filtreleme.
-- Advanced V3 ve V5 yöntemlerinin geliştirilmesi.
-- Parametre optimizasyonu ve ablation deneyleri.
-- Klasik yöntemlerin performans ve işlem süresi analizleri.
-- Algoritma testleri ve metodolojik denetimler.
-
-### Nisanur Gören — Derin Öğrenme ve YOLO
-
-- YOLO11n tabanlı kusur tespit modelinin geliştirilmesi.
-- Model eğitim ve doğrulama süreçlerinin yürütülmesi.
-- Model parametrelerinin ve güven eşiklerinin değerlendirilmesi.
-- PCB kusurlarının konum ve sınıf bazında tespit edilmesi.
-- Model performansının analiz edilmesi.
-- CPU çıkarım süresi ve hata analizlerinin gerçekleştirilmesi.
-- Model çıktılarının ortak değerlendirme sistemine entegrasyonu.
-
-### Elif Nur Aydın — Robustness ve Kullanıcı Arayüzü
-
-- Görüntü değişimlerine karşı dayanıklılık deneylerinin hazırlanması.
-- Parlaklık ve konum değişimlerinin yöntemler üzerindeki etkisinin incelenmesi.
-- ROI tabanlı değerlendirme süreçleri.
-- Streamlit tabanlı kullanıcı arayüzünün geliştirilmesi.
-- Kusur tespit sonuçlarının görselleştirilmesi.
-- Yöntemlerin performans ve işlem süresi karşılaştırmalarının arayüze aktarılması.
+| Ekip Üyesi | Sorumluluk Alanı | Projeye Katkıları |
+|---|---|---|
+| **Zeynep Işıl Pelit** | Veri hazırlama ve değerlendirme | Veri bölme, etiket dönüşümü, veri bütünlüğü, ortak IoU değerlendirmesi ve metrikler. |
+| **Beyza Ayan** | Klasik görüntü işleme ve optimizasyon | K1, K2, K3, V3 ve V5 geliştirme, filtreleme, parametre optimizasyonu, ablation ve algoritma testleri. |
+| **Nisanur Gören** | Derin öğrenme ve YOLO | YOLO11n eğitimi, doğrulama, güven eşiği seçimi, kusur tespiti, performans ve hata analizi. |
+| **Elif Nur Aydın** | Dayanıklılık ve arayüz | Parlaklık ve kaydırma deneyleri, ROI değerlendirmesi, Streamlit ve sonuç görselleştirme. |
 
 ## Veri Seti
 
@@ -141,101 +100,67 @@ flowchart TD
     J --> K
 ```
 
-## Deneysel Sonuçlar
+## Demoyu çalıştırma
 
-DeepPCB test kümesinde IoU ≥ 0,50 koşuluyla gerçekleştirilen sınıftan bağımsız konum tespiti değerlendirmesi:
+`DefectVision_demo_v2.zip` dosyasını boş bir klasöre çıkarın. PowerShell’i `app` ve `requirements` klasörlerinin bulunduğu dizinde açın. Python 3.12 (64 bit) kullanın. Proje verileri Git dışında tutulduğu için tek başına bir Git kopyası demo için yeterli değildir.
 
-| Yöntem | Precision | Recall | F1 | Ortalama CPU |
-|---|---:|---:|---:|---:|
-| K1 Optimize | %89,92 | %51,69 | %65,64 | 3,98 ms |
-| K2 Optimize | %82,36 | %33,76 | %47,89 | 2,26 ms |
-| K3 Optimize | %55,60 | %47,74 | %51,37 | 2,28 ms |
-| Advanced V3 | %72,83 | %76,59 | %74,67 | 4,20 ms |
-| Advanced V5 | %87,06 | %76,08 | %81,20 | 4,22 ms |
-| YOLO11n | %93,69 | %94,04 | %93,87 | 104,46 ms |
+Windows x64 için çevrimdışı kurulum ve başlatma komutları aşağıdadır. Bilgisayarda Python başlatıcısı yoksa ilk komutta `py -3.12` yerine Python 3.12’yi çalıştıran `python` komutunu kullanın.
 
-YOLO11n, DeepPCB değerlendirmesinde en yüksek F1 değerini elde etmiştir. Advanced V5 ise klasik yöntemler arasında en yüksek F1 değerine ulaşmıştır.
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --no-index --find-links wheels --require-hashes -r requirements/windows-py312.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -B scripts/verify_streamlit_demo.py --pages
+.\.venv\Scripts\python.exe -B -m streamlit run app/main.py --server.address 127.0.0.1 --server.port 8501
+```
 
-Ölçülen CPU çıkarım koşullarında Advanced V5, YOLO11n'e göre yaklaşık 24,8 kat daha kısa işlem süresine sahiptir. Bu karşılaştırma uçtan uca uygulama süresini kapsamamaktadır.
+[Arayüzü açın](http://127.0.0.1:8501). Sonraki açılışlarda son komut yeterlidir. Durdurmak için `Ctrl+C` kullanın. Port doluysa son komutta ve tarayıcıda 8502 gibi boş bir port seçin.
 
-## Optimizasyon ve Ablation Analizi
+Diğer işletim sistemlerinde Python 3.12 ile internet üzerinden kurulum yapılabilir. Paketle verilen çevrimdışı dosyalar Windows x64 içindir.
 
-Klasik yöntemlerin geliştirilmesi kapsamında farklı eşik değerleri, alan sınırları, geometrik filtreler ve bileşen yoğunlukları incelenmiştir.
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements/ui.txt
+.venv/bin/python -B scripts/verify_streamlit_demo.py --pages
+.venv/bin/python -B -m streamlit run app/main.py --server.address 127.0.0.1 --server.port 8501
+```
 
-Advanced V5 üzerinde gerçekleştirilen ablation deneyleriyle algoritma bileşenlerinin doğrulama performansına etkileri değerlendirilmiştir.
+Uygulama yolları proje kökünden çözer. `app/optimized_data.py` ve `app/team_results.py` yöntemleri dosyalarla eşleştirir. Kişisel Windows profili oluşturmak veya `app.configure_ui` çalıştırmak gerekmez. Paket içindeki `demo_profile.json` dosya eşlemesini, `SHA256SUMS.txt` bütünlük değerlerini listeler. Arşivdeki özgün koşu kayıtlarında görülen geçmiş veri kökleri dosya açmak için kullanılmaz.
 
-## Kullanıcı Arayüzü
+Sunum sırasında tarayıcıdan bağımsız erişim için ZIP içindeki `figures/` dizininde test, CPU, dayanıklılık ve kararlılık grafiklerinin SVG kopyaları bulunur. Etkileşimli grafikler doğrudan CSV ve JSON kayıtlarını okur.
 
-Streamlit tabanlı arayüz üzerinden kusur tespit sonuçları, yöntem karşılaştırmaları, performans metrikleri ve işlem süresi analizleri görselleştirilmektedir.
+## Ekranlar ve değerlendirme kapsamı
 
-## Kullanılan Teknolojiler
-
-| Teknoloji | Kullanım Alanı |
+| Ekran | Gösterilen kayıt |
 |---|---|
-| Python | Ana geliştirme dili |
-| OpenCV | Görüntü işleme |
-| NumPy | Sayısal işlemler |
-| Pandas | Veri ve sonuç analizi |
-| Ultralytics YOLO | Nesne tespiti |
-| PyTorch | Derin öğrenme |
-| Streamlit | Kullanıcı arayüzü |
-| Matplotlib | Görselleştirme |
-| Pytest | Yazılım testleri |
-| Git & GitHub | Sürüm kontrolü ve ekip çalışması |
+| Genel bakış, Performans, Hata analizi | 500 resmî test çifti, 3.140 GT kutusu. Ana ölçüt sınıftan bağımsız, bire bir eşleşmeyle mikro F1 ve IoU ≥ 0,50. Genel bakışta IoU > 0,33 ek inceleme için seçilebilir. |
+| PCB inceleme, Klasik yöntemler | Referans, incelenen kart, gerçek kutular ve seçili deneyin tahminleri. ● işaretli üç örnekte klasik işlem aşamaları kayıtlıdır. |
+| YOLO analizi | Sınıflı mAP, kusur türüne ve boyutuna göre ölçümler. Konum eşleşmesi sınıfın doğru tahmin edildiğini göstermez. |
+| Performans · CPU | 30 ortak örnek, 5 ısınma, 3 tekrar, tek iş parçacığı. YOLO11n önceki bir oturumda ölçüldü. |
+| Dayanıklılık | Aynı 50 çiftin temiz, kaydırılmış ve parlaklığı azaltılmış görünümleri. Her koşulda 300 GT ve aynı ROI kullanıldı. |
+| Advanced V5 kararlılığı | 1.000 geliştirme çifti, yedi PCB grubu, beş bölüm. Duyarlılık ve ablasyon sonuçları bu kapsama aittir. |
+| Canlı kusur tespiti | Kullanıcı bir çift yükleyip düğmeye bastığında seçili klasik yöntem çalışır. Kayıtlı sonuçlar korunur. YOLO ağırlığı gerekmez. |
 
-## Kurulum ve Çalıştırma
+## Nihai sonuçlar
 
-```bash
-git clone https://github.com/beyzz6/DefectVision.git
-cd DefectVision
-python -m venv .venv
-```
+IEEE raporunun II–VI numaralı tabloları ve [klasik yöntemlerin kayıt eşlemesi](docs/classical/README.md) esas alınır. Tablodaki yüzdeler 500 çiftin **konum** ölçümleridir. CPU sütunu ayrı ölçüme aittir.
 
-Windows — Git Bash:
+| Yöntem | Kesinlik (%) | Duyarlılık (%) | F1 (%) | CPU ortalaması (ms/örnek) |
+|---|---:|---:|---:|---:|
+| K1 | 89,92 | 51,69 | 65,64 | 1,992 |
+| K2 | 82,36 | 33,76 | 47,89 | 2,467 |
+| K3 | 55,60 | 47,74 | 51,37 | 2,119 |
+| Advanced V3 | 72,83 | 76,59 | 74,67 | 3,747 |
+| Advanced V5 | 87,06 | 76,08 | 81,20 | 4,217 |
+| YOLO11n | 93,69 | 94,04 | 93,87 | 104,457 |
 
-```bash
-source .venv/Scripts/activate
-```
+Klasik yöntemlerin son ölçümleri daha önce değerlendirilmiş test listesi üzerindeki ek sonuçlardır. Geliştirme analizleri yeni bir bağımsız test sağlamaz. İşlem sürelerini yorumlarken ölçüm zamanı ve girdi sayısı farkını dikkate alın.
 
-Bağımlılıkların kurulması:
+## Ek sınırlılıklar
 
-```bash
-pip install -r requirements/core.txt
-pip install -r requirements/ui.txt
-pip install -r requirements/yolo.txt
-```
-
-Arayüzün başlatılması:
-
-```bash
-python -m streamlit run app/main.py
-```
-
-Tarayıcı üzerinden `http://localhost:8501` adresine erişilebilir.
-
-Veri seti ve eğitilmiş model dosyalarının ilgili proje dizinlerinde bulunması gerekmektedir.
-
-## Deneysel Sınırlılıklar
-
-DeepPCB veri bölümleri arasında ortak PCB grupları bulunmaktadır. Birebir görüntü tekrarları tespit edilmemiş olmakla birlikte grup örtüşmesi ve yakın görüntü benzerliği, değerlendirme açısından dikkate alınması gereken sınırlılıklardır.
-
-Geliştirme sürecinde test kümesi birden fazla kez değerlendirildiğinden sonuçlar tamamen bağımsız nihai test performansı olarak yorumlanmamalıdır.
-
-HRIPCB üzerinde gerçekleştirilen ek genelleme deneyinde YOLO11n %0 F1 elde etmiştir. Bu bulgu, farklı görüntü dağılımlarına genelleme konusundaki sınırlılığı göstermektedir. Tek başına veri sızıntısı veya ezberleme kanıtı değildir.
-
-## Sonuç
-
-DefectVision kapsamında klasik görüntü işleme ve derin öğrenme yaklaşımları ortak bir problem üzerinde karşılaştırılmıştır.
-
-Elde edilen sonuçlar, yöntem seçiminin yalnızca tespit başarısına değil, hesaplama maliyetine ve görüntü koşullarına da bağlı olduğunu göstermektedir.
+DeepPCB veri bölümleri arasında ortak PCB grupları bulunmaktadır. Birebir görüntü tekrarları tespit edilmemiştir; yakın benzerlik denetimi tamamlanmamıştır. HRIPCB ek deneyinde YOLO11n %0 F1 elde etmiştir; bu sonuç tek başına ezberleme veya veri sızıntısı kanıtı değildir.
 
 ## Kaynaklar
 
-- [DeepPCB Dataset](https://github.com/tangsanli5201/DeepPCB)
-- [OpenCV Documentation](https://docs.opencv.org/)
-- [Ultralytics Documentation](https://docs.ultralytics.com/)
-- [Streamlit Documentation](https://docs.streamlit.io/)
-
----
-
-DefectVision — Görüntü İşleme Dersi Grup Projesi, 2026–2027.
+- Proje sözleşmeleri kaynak depoda `docs/prd/` altındadır.
+- [DeepPCB veri kaynağı](https://github.com/tangsanli5201/DeepPCB) ve [özgün çalışma](https://arxiv.org/abs/1902.06197). Araştırma amaçlı kullanım koşullarını gözetin. Görüntü içeren paketi ekip içinde paylaşın. Ham veriyi, ağırlıkları ve büyük deney çıktılarını Git'e eklemeyin.

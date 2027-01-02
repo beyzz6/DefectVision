@@ -1,0 +1,143 @@
+{
+  "date": "2026-12-18",
+  "full_data": {
+    "status": "frozen",
+    "split_counts": {
+      "train": 800,
+      "val": 200,
+      "test": 500
+    },
+    "manifest_sha256": "594eacf92f2c60a4aedfbba9342122ee6dc0bf09b13870b94e7623cf46f6b0f0",
+    "ground_truth_sha256": "79efe83a6259b7108a3830121f8ca2b5ad0b83ec4cbfd75a4cda4401577a65b9",
+    "source_archive_sha256": "e2380725de34ad8e897a51d83a6ced863c95f1c0d2ed25ac9e810903840c9cd4",
+    "source_commit": "08e98c4db5922613fb97176eb3d6497d48260cb1",
+    "restored_frozen_data_bytes_unchanged": true,
+    "visual_review": {
+      "status": "passed",
+      "basis": "Previously accepted joint pilot closure; source archive and frozen data hashes retained",
+      "new_review_performed": false
+    },
+    "test_inference_performed": false
+  },
+  "packages": {
+    "DefectVision_YOLO_full_frozen.zip": {
+      "bytes": 35721302,
+      "sha256": "96f4867a279e927e3aedf8a21432317d942a07c717212541494418d1ceeec124"
+    },
+    "DefectVision_frozen_metadata.zip": {
+      "bytes": 197035,
+      "sha256": "856ba3796d91a6ce1140baa68dffe225884e2c3f9da06f8439c96b4e130f439f"
+    },
+    "DefectVision_Classical_validation_check.zip": {
+      "bytes": 42813,
+      "sha256": "d3f7f14903f6efcdd059cf42092769f4e6a327819a1b4c18c8ed0cece8d1ac5e"
+    }
+  },
+  "benchmark": {
+    "seed": 42,
+    "sample_count": 30,
+    "pool_count": 500,
+    "manifest_sha256": "594eacf92f2c60a4aedfbba9342122ee6dc0bf09b13870b94e7623cf46f6b0f0",
+    "ids_sha256": "14c11e2888e5b8c434c0b715c2dee3bb08ed73f5026a405d6a6d31341b356ef1",
+    "population_order": "sorted sample_id",
+    "sample_order": "random.Random(42).sample",
+    "encoding": "UTF-8 without BOM, LF, one sample_id per line, no header",
+    "ground_truth_used": false,
+    "images_or_predictions_used": false,
+    "ids": [
+      "group20085/20085321",
+      "group12100/12100022",
+      "group00041/00041212",
+      "group44000/44000060",
+      "group12100/12100160",
+      "group12100/12100145",
+      "group12100/12100134",
+      "group12100/12100036",
+      "group44000/44000058",
+      "group12100/12100017",
+      "group44000/44000026",
+      "group90100/90100045",
+      "group13000/13000198",
+      "group12100/12100009",
+      "group20085/20085296",
+      "group12300/12300125",
+      "group00041/00041216",
+      "group00041/00041215",
+      "group12100/12100012",
+      "group12100/12100131",
+      "group12100/12100139",
+      "group12300/12300227",
+      "group20085/20085302",
+      "group00041/00041213",
+      "group13000/13000206",
+      "group12100/12100121",
+      "group44000/44000047",
+      "group44000/44000012",
+      "group44000/44000040",
+      "group12300/12300123"
+    ]
+  },
+  "validator": {
+    "accepted": true,
+    "training_ready": true,
+    "package_type": "full",
+    "root": ".",
+    "image_counts": {
+      "train": 800,
+      "val": 200,
+      "test": 500
+    },
+    "label_counts": {
+      "train": 800,
+      "val": 200,
+      "test": 500
+    },
+    "class_box_counts": {
+      "open": 1942,
+      "short": 1506,
+      "mousebite": 1965,
+      "spur": 1625,
+      "copper": 1474,
+      "pin-hole": 1501
+    },
+    "issues": [],
+    "audit_status": "frozen",
+    "training_allowed_by_data_audit": true,
+    "visual_review_status": "passed",
+    "manifest_status": "available",
+    "ground_truth_status": "available"
+  },
+  "pending": "Official test / robustness predictions and common CPU measurement records from Beyza and Nisanur",
+  "test_inference_or_scoring_performed": false,
+  "drive_delivery": [
+    {
+      "name": "DefectVision_YOLO_full_frozen.zip",
+      "id": "1b-VjXmWkDSt7CwXz2KX-rJTx_MT610F5",
+      "url": "https://drive.google.com/file/d/1b-VjXmWkDSt7CwXz2KX-rJTx_MT610F5/view?usp=drivesdk",
+      "bytes": "35721302",
+      "md5": "f8e50fbfe3cb28cbb1ed7afe89149aeb"
+    },
+    {
+      "name": "DefectVision_frozen_metadata.zip",
+      "id": "1Wp_aKCCYSpg9QRub4lqiFCEcmE26-s0F",
+      "url": "https://drive.google.com/file/d/1Wp_aKCCYSpg9QRub4lqiFCEcmE26-s0F/view?usp=drivesdk",
+      "bytes": "197035",
+      "md5": "7e9f89ea442de1a8c8cda42f4af4c480"
+    },
+    {
+      "name": "DefectVision_Classical_validation_check.zip",
+      "id": "1PD5PJeHzyoZRzdA8D7Vv3AMB9-CiAnMM",
+      "url": "https://drive.google.com/file/d/1PD5PJeHzyoZRzdA8D7Vv3AMB9-CiAnMM/view?usp=drivesdk",
+      "bytes": "42813",
+      "md5": "3f112892a6a43fea5500b4128a58f21f"
+    },
+    {
+      "name": "benchmark_test_ids.txt",
+      "id": "1jF5qAEyZ7yQ494pb5KeniF4mqZDCJAFP",
+      "url": "https://drive.google.com/file/d/1jF5qAEyZ7yQ494pb5KeniF4mqZDCJAFP/view?usp=drivesdk",
+      "bytes": "600",
+      "md5": "96a28b6c340ecc8b1030968b0d5c12e6"
+    }
+  ],
+  "classical_owner_freeze": "Verified in feature/classical-final-config at 8c0f54dfdadeac08cc746fc5d715343b17f7a4b7; not merged into develop at audit time"
+}

@@ -1,0 +1,82 @@
+{
+  "scope": "Selected high FP/FN cases only; not a change to methods or labels",
+  "iou": ">=0.50",
+  "cases": [
+    {
+      "method": "K1",
+      "sample_id": "group90100/90100036",
+      "tp": 0,
+      "fp": 549,
+      "fn": 5,
+      "fp_no_gt_intersection": 533,
+      "fp_best_iou_0_to_033": 15,
+      "fp_best_iou_033_to_05": 1,
+      "fp_best_iou_ge_05": 0,
+      "median_fp_area_px2": 196,
+      "median_gt_area_px2": 1155
+    },
+    {
+      "method": "K2",
+      "sample_id": "group12100/12100021",
+      "tp": 1,
+      "fp": 750,
+      "fn": 6,
+      "fp_no_gt_intersection": 737,
+      "fp_best_iou_0_to_033": 13,
+      "fp_best_iou_033_to_05": 0,
+      "fp_best_iou_ge_05": 0,
+      "median_fp_area_px2": 36.0,
+      "median_gt_area_px2": 1122
+    },
+    {
+      "method": "K3",
+      "sample_id": "group90100/90100059",
+      "tp": 1,
+      "fp": 602,
+      "fn": 5,
+      "fp_no_gt_intersection": 583,
+      "fp_best_iou_0_to_033": 17,
+      "fp_best_iou_033_to_05": 2,
+      "fp_best_iou_ge_05": 0,
+      "median_fp_area_px2": 139.5,
+      "median_gt_area_px2": 1174.0
+    },
+    {
+      "method": "K3",
+      "sample_id": "group90100/90100009",
+      "tp": 1,
+      "fp": 218,
+      "fn": 12,
+      "fp_no_gt_intersection": 190,
+      "fp_best_iou_0_to_033": 24,
+      "fp_best_iou_033_to_05": 4,
+      "fp_best_iou_ge_05": 0,
+      "median_fp_area_px2": 151.5,
+      "median_gt_area_px2": 1386
+    },
+    {
+      "method": "K3",
+      "sample_id": "group90100/90100010",
+      "tp": 0,
+      "fp": 133,
+      "fn": 12,
+      "fp_no_gt_intersection": 104,
+      "fp_best_iou_0_to_033": 25,
+      "fp_best_iou_033_to_05": 4,
+      "fp_best_iou_ge_05": 0,
+      "median_fp_area_px2": 121,
+      "median_gt_area_px2": 1870.5
+    }
+  ],
+  "joint_visual_review_with_beyza": "pending",
+  "independent_visual_preliminary_review": {
+    "reviewer": "AI-assisted inspection by this assistant",
+    "date": "2026-12-18",
+    "sample_ids": [
+      "group90100/90100059",
+      "group90100/90100009"
+    ],
+    "observations": "Difference panels show widespread conductor-edge outlines; prediction rectangles cover many such edge regions. Some boxes touching GT do not meet IoU 0.50. This is a selected-case observation, not a causal proof or a new GT correction.",
+    "source_images_or_gt_modified": false
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "manifest": "../artifacts/data/pilot_manifest.csv",
+  "ground_truth": "../artifacts/data/pilot_gt.jsonl",
+  "seed": 42,
+  "tasks": [
+    {
+      "experiment_id": "pilot-train-K1-eval-v1",
+      "method": "K1",
+      "split": "train",
+      "condition": "clean",
+      "is_mock": false,
+      "batch_dir": "../artifacts/classic/incoming/beyza_pilot_results/pilot-train-K1-v1"
+    },
+    {
+      "experiment_id": "pilot-train-K2-eval-v1",
+      "method": "K2",
+      "split": "train",
+      "condition": "clean",
+      "is_mock": false,
+      "batch_dir": "../artifacts/classic/incoming/beyza_pilot_results/pilot-train-K2-v1"
+    },
+    {
+      "experiment_id": "pilot-train-K3-eval-v1",
+      "method": "K3",
+      "split": "train",
+      "condition": "clean",
+      "is_mock": false,
+      "batch_dir": "../artifacts/classic/incoming/beyza_pilot_results/pilot-train-K3-v1"
+    },
+    {
+      "experiment_id": "pilot-val-K1-eval-v1",
+      "method": "K1",
+      "split": "val",
+      "condition": "clean",
+      "is_mock": false,
+      "batch_dir": "../artifacts/classic/incoming/beyza_pilot_results/pilot-val-K1-v1"
+    },
+    {
+      "experiment_id": "pilot-val-K2-eval-v1",
+      "method": "K2",
+      "split": "val",
+      "condition": "clean",
+      "is_mock": false,
+      "batch_dir": "../artifacts/classic/incoming/beyza_pilot_results/pilot-val-K2-v1"
+    },
+    {
+      "experiment_id": "pilot-val-K3-eval-v1",
+      "method": "K3",
+      "split": "val",
+      "condition": "clean",
+      "is_mock": false,
+      "batch_dir": "../artifacts/classic/incoming/beyza_pilot_results/pilot-val-K3-v1"
+    }
+  ]
+}

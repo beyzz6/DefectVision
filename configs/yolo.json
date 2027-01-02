@@ -1,0 +1,43 @@
+{
+  "model": {
+    "name": "yolo11n",
+    "pretrained_weights": "yolo11n.pt",
+    "weights_url": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt"
+  },
+  "training": {
+    "imgsz": 640,
+    "batch": 8,
+    "fallback_batch": 4,
+    "epochs": 30,
+    "seed": 42,
+    "augmentation": {
+      "perspective": 0.0,
+      "scale": 0.2,
+      "rotation": 0.0,
+      "mosaic": 1.0,
+      "mixup": 0.0,
+      "copy_paste": 0.0,
+      "translate": 0.1
+    }
+  },
+  "smoke": {
+    "epochs": 2,
+    "train_samples": 12
+  },
+  "validation": {
+    "confidence_candidates": [0.15, 0.25, 0.35, 0.5],
+    "checkpoint_metric": "mAP50-95"
+  },
+  "inference": {
+    "device": "cpu",
+    "confidence": null,
+    "iou": 0.5,
+    "max_det": 300
+  },
+  "benchmark": {
+    "batch": 1,
+    "warmup": 5,
+    "repeats": 3,
+    "sample_count": 30
+  }
+}

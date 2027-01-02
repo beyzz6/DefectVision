@@ -1,0 +1,9 @@
+{
+  "experiment_id": "mock-clean-val-K1-v1",
+  "method": "K1",
+  "prediction_kind": "classical",
+  "condition": "clean",
+  "split": "val",
+  "is_mock": true,
+  "seed": 42
+}
